@@ -245,9 +245,12 @@ function init() {
       }
     }
 
-    // Pin top corners
+    // Pin top corners and center
     particles[0][0].pinned = true;
     particles[0][segmentsX - 1].pinned = true;
+    // Pin center of top row
+    const centerX = Math.floor(segmentsX / 2);
+    particles[0][centerX].pinned = true;
 
     // Constraints with active state for cutting
     interface Constraint {
