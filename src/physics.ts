@@ -28,57 +28,80 @@ export class Particle implements IParticle {
   integrate(deltaTime: number = 0.016): void {
     if (this.pinned) return;
     
-    const temp = this.position.clone();
+    // Simplified Verlet integration for better performance
+    const tempX = this.position.x;
+    const tempY = this.position.y;
+    const tempZ = this.position.z;
     
-    // Frame-rate independent damping using exponential decay
-    const dampingFactor = Math.exp(-physicsConfig.damping * deltaTime);
+    // Optimized damping calculation
+    const dampingFactor = 1.0 - physicsConfig.damping * deltaTime * 5.0;
     
-    // Calculate velocity and limit it to prevent tunneling
-    const velocity = this.position.clone().sub(this.previous).multiplyScalar(dampingFactor);
-    const maxVelocity = physicsConfig.selfCollisionRadius * 0.5; // Limit velocity to half collision radius
-    if (velocity.length() > maxVelocity) {
-      velocity.normalize().multiplyScalar(maxVelocity);
+    // Calculate velocity with damping
+    const velX = (this.position.x - this.previous.x) * dampingFactor;
+    const velY = (this.position.y - this.previous.y) * dampingFactor;
+    const velZ = (this.position.z - this.previous.z) * dampingFactor;
+    
+    // Velocity limiting to prevent instability
+    const velMagnitudeSquared = velX * velX + velY * velY + velZ * velZ;
+    const maxVelocitySquared = 0.004; // Squared max velocity for performance
+    
+    if (velMagnitudeSquared > maxVelocitySquared) {
+      const scale = Math.sqrt(maxVelocitySquared / velMagnitudeSquared);
+      this.position.x = this.previous.x + velX * scale;
+      this.position.y = this.previous.y + velY * scale;
+      this.position.z = this.previous.z + velZ * scale;
+    } else {
+      // Apply velocity
+      this.position.x += velX;
+      this.position.y += velY;
+      this.position.z += velZ;
     }
     
-    // Verlet integration with velocity limiting
-    this.position.add(velocity);
+    // Apply gravity directly
+    this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200;
     
-    // Frame-rate independent gravity - gentle for natural cloth motion
-    this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200; // Reduced from 400x to 200x
-    this.previous.copy(temp);
+    // Update previous position
+    this.previous.x = tempX;
+    this.previous.y = tempY;
+    this.previous.z = tempZ;
     
-    // Ground collision
+    // Optimized ground collision
     if (clothParams.enableGroundCollision && this.position.y < clothParams.groundHeight + 0.001) {
-      // Calculate velocity from Verlet integration
-      const velocity = this.position.clone().sub(this.previous);
-      
-      // Position correction - place particle slightly above ground
+      const velY = this.position.y - this.previous.y;
       this.position.y = clothParams.groundHeight + 0.001;
       
-      // Apply bounce to vertical velocity
-      velocity.y *= -clothParams.groundBounce;
+      // Apply bounce and friction
+      const newVelY = -velY * clothParams.groundBounce;
+      const velX = (this.position.x - this.previous.x) * clothParams.groundFriction;
+      const velZ = (this.position.z - this.previous.z) * clothParams.groundFriction;
       
-      // Apply friction to horizontal velocities
-      velocity.x *= clothParams.groundFriction;
-      velocity.z *= clothParams.groundFriction;
-      
-      // Update previous position based on modified velocity
-      this.previous.copy(this.position.clone().sub(velocity));
+      this.previous.x = this.position.x - velX;
+      this.previous.y = this.position.y - newVelY;
+      this.previous.z = this.position.z - velZ;
     }
   }
 }
 
 export function satisfyConstraints(constraints: Constraint[]): void {
-  for (const constraint of constraints) {
+  const constraintLength = constraints.length;
+  
+  for (let i = 0; i < constraintLength; i++) {
+    const constraint = constraints[i];
     if (!constraint.active) continue;
     
     const { p1, p2, restDistance } = constraint;
-    const diff = p2.position.clone().sub(p1.position);
-    const currentDist = diff.length();
-    if (currentDist === 0) continue;
+    const dx = p2.position.x - p1.position.x;
+    const dy = p2.position.y - p1.position.y;
+    const dz = p2.position.z - p1.position.z;
+    
+    // Use squared distance to avoid sqrt where possible
+    const distanceSquared = dx * dx + dy * dy + dz * dz;
+    if (distanceSquared < 0.000001) continue; // Avoid division by zero
+    
+    const distance = Math.sqrt(distanceSquared);
     
     // Calculate tension (how much the constraint is stretched)
-    constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
+    constraint.tension = Math.abs(distance - restDistance) / restDistance;
     
     // Break constraint if tension is too high
     if (clothParams.enableTensionBreaking) {
@@ -93,8 +116,8 @@ export function satisfyConstraints(constraints: Constraint[]): void {
     }
     
     // Skip small corrections to improve performance
-    const error = Math.abs(currentDist - restDistance);
-    if (error < 0.001) continue;
+    const error = Math.abs(distance - restDistance);
+    if (error < 0.002) continue; // Increased threshold for better performance
     
     // Apply different stiffness based on constraint type
     let stiffness = physicsConfig.constraintCorrectionFactor;
@@ -113,12 +136,22 @@ export function satisfyConstraints(constraints: Constraint[]): void {
       }
     }
     
-    // Apply constraint correction
-    const correction = diff.multiplyScalar(
-      stiffness * (1 - restDistance / currentDist)
-    );
-    if (!p1.pinned) p1.position.add(correction);
-    if (!p2.pinned) p2.position.sub(correction);
+    // Apply constraint correction using optimized math
+    const correctionFactor = stiffness * (1 - restDistance / distance);
+    const correctionX = dx * correctionFactor;
+    const correctionY = dy * correctionFactor;
+    const correctionZ = dz * correctionFactor;
+    
+    if (!p1.pinned) {
+      p1.position.x += correctionX;
+      p1.position.y += correctionY;
+      p1.position.z += correctionZ;
+    }
+    if (!p2.pinned) {
+      p2.position.x -= correctionX;
+      p2.position.y -= correctionY;
+      p2.position.z -= correctionZ;
+    }
   }
 }
 
