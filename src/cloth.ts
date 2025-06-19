@@ -87,9 +87,9 @@ export class ClothSimulation {
     this.groundPlane.create();
   }
 
-  update(): void {
-    // Update wind simulation
-    this.windSimulation.update();
+  update(deltaTime: number = 0.016): void {
+    // Update wind simulation with delta time
+    this.windSimulation.update(deltaTime);
     
     // Update ground plane
     this.groundPlane.update();
