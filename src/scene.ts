@@ -37,7 +37,8 @@ const clothParams = {
   height: 2,
   segmentsX: 50,
   segmentsY: 50,
-  breakingTension: 0.4, // Tension threshold for breaking constraints
+  breakingTension: 0.7, // Tension threshold for breaking constraints
+  reinforcementStrength: 6, // How much stronger reinforced areas are
 };
 
 // Scissors mode
@@ -180,6 +181,12 @@ function init() {
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
+    clothFolder
+      .add(clothParams, 'reinforcementStrength', 1.0, 10.0, 0.1)
+      .name('Seam Strength')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -265,27 +272,36 @@ function init() {
       restDistance: number;
       active: boolean;
       tension: number;
+      reinforced: boolean; // For stronger seams/hems
     }
 
     const constraints: Constraint[] = [];
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
-        if (x < segmentsX - 1)
+        if (x < segmentsX - 1) {
+          // Reinforce the top edge (like a hem or seam)
+          const isTopEdge = y === 0;
           constraints.push({ 
             p1: particles[y][x], 
             p2: particles[y][x + 1], 
             restDistance: restDistanceX, 
             active: true,
-            tension: 0
+            tension: 0,
+            reinforced: isTopEdge
           });
-        if (y < segmentsY - 1)
+        }
+        if (y < segmentsY - 1) {
+          // Reinforce connections from top row (like stitching)
+          const isFromTopRow = y === 0;
           constraints.push({ 
             p1: particles[y][x], 
             p2: particles[y + 1][x], 
             restDistance: restDistanceY, 
             active: true,
-            tension: 0
+            tension: 0,
+            reinforced: isFromTopRow
           });
+        }
       }
     }
 
@@ -307,7 +323,11 @@ function init() {
         constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
         
         // Break constraint if tension is too high (red zone)
-        const breakingTension = clothParams.breakingTension;
+        // Reinforced constraints (seams/hems) are much stronger
+        const breakingTension = constraint.reinforced 
+          ? clothParams.breakingTension * clothParams.reinforcementStrength 
+          : clothParams.breakingTension;
+          
         if (constraint.tension > breakingTension) {
           constraint.active = false;
           continue; // Skip applying forces to broken constraint
@@ -328,17 +348,28 @@ function init() {
       for (let i = 0; i < 5; i++) satisfyConstraints();
       
       // Helper function to get color based on tension
-      function getTensionColor(tension: number): Color {
+      function getTensionColor(tension: number, isReinforced: boolean): Color {
         // Clamp tension to reasonable range (0 to 0.5 for visualization)
         const normalizedTension = Math.min(tension, 0.5) / 0.5;
         
+        let color: Color;
         if (normalizedTension < 0.5) {
           // Green to Yellow (low to medium tension)
-          return new Color(normalizedTension * 2, 1, 0);
+          color = new Color(normalizedTension * 2, 1, 0);
         } else {
           // Yellow to Red (medium to high tension)
-          return new Color(1, 2 - normalizedTension * 2, 0);
+          color = new Color(1, 2 - normalizedTension * 2, 0);
         }
+        
+        // Make reinforced constraints slightly brighter/more saturated
+        if (isReinforced) {
+          color.multiplyScalar(1.2); // Increase brightness
+          color.r = Math.min(color.r, 1); // Clamp to valid range
+          color.g = Math.min(color.g, 1);
+          color.b = Math.min(color.b, 1);
+        }
+        
+        return color;
       }
       
       // Create line geometry with colors
@@ -348,7 +379,7 @@ function init() {
       for (const constraint of constraints) {
         if (!constraint.active) continue;
         
-        const color = getTensionColor(constraint.tension);
+        const color = getTensionColor(constraint.tension, constraint.reinforced);
         
         // Add line segment positions
         linePositions.push(
