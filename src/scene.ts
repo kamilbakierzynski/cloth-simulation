@@ -39,6 +39,7 @@ const clothParams = {
   segmentsY: 50,
   breakingTension: 0.7, // Tension threshold for breaking constraints
   reinforcementStrength: 6, // How much stronger reinforced areas are
+  showTensionColors: true, // Enable/disable tension-based coloring
 };
 
 // Scissors mode
@@ -184,6 +185,12 @@ function init() {
     clothFolder
       .add(clothParams, 'reinforcementStrength', 1.0, 10.0, 0.1)
       .name('Seam Strength')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    clothFolder
+      .add(clothParams, 'showTensionColors')
+      .name('Show Tension Colors')
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
@@ -356,6 +363,11 @@ function init() {
       
       // Helper function to get color based on tension
       function getTensionColor(tension: number, isReinforced: boolean): Color {
+        // If tension colors are disabled, use a neutral white/gray color
+        if (!clothParams.showTensionColors) {
+          return isReinforced ? new Color(0.9, 0.9, 1.0) : new Color(0.8, 0.8, 0.8);
+        }
+        
         // Clamp tension to reasonable range (0 to 0.5 for visualization)
         const normalizedTension = Math.min(tension, 0.5) / 0.5;
         
