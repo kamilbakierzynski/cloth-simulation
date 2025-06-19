@@ -1,5 +1,14 @@
 export const CANVAS_ID = 'scene';
 
+export const textureConfig = {
+  useCustomTexture: false,
+  customTexture: null as any, // Will hold the Three.js texture
+  textureRepeatU: 1,
+  textureRepeatV: 1,
+  textureOffsetU: 0,
+  textureOffsetV: 0,
+};
+
 export const clothParams = {
   width: 2,
   height: 2,

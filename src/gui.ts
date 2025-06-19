@@ -1,6 +1,7 @@
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clothParams, ballConfig, physicsConfig } from './config';
+import { TextureLoader, RepeatWrapping } from 'three';
+import { clothParams, ballConfig, physicsConfig, textureConfig } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 
@@ -69,11 +70,114 @@ export class GUIManager {
       .add(clothParams, 'holeCreationRadius', 0.05, 0.3, 0.01)
       .name('Hole Creation Radius');
 
+    this.setupTextureControls(clothFolder);
     this.setupPhysicsControls(clothFolder);
     this.setupWindControls(clothFolder);
     this.setupGroundControls(clothFolder);
     
     clothFolder.open();
+  }
+
+  private setupTextureControls(clothFolder: GUI): void {
+    const textureFolder = clothFolder.addFolder('Texture');
+    
+    textureFolder
+      .add(textureConfig, 'useCustomTexture')
+      .name('Use Custom Texture')
+      .onChange(() => this.clothSimulation.updateTexture());
+
+    // Create file input for texture upload
+    const uploadButton = { 
+      uploadTexture: () => this.createTextureUploader() 
+    };
+    
+    textureFolder
+      .add(uploadButton, 'uploadTexture')
+      .name('📁 Upload Texture');
+
+    const clearButton = {
+      clearTexture: () => {
+        textureConfig.useCustomTexture = false;
+        textureConfig.customTexture = null;
+        this.clothSimulation.updateTexture();
+        // Update the GUI controller
+        this.gui.controllers.forEach(controller => {
+          if (controller.property === 'useCustomTexture') {
+            controller.updateDisplay();
+          }
+        });
+      }
+    };
+
+    textureFolder
+      .add(clearButton, 'clearTexture')
+      .name('🗑️ Clear Texture');
+
+    textureFolder
+      .add(textureConfig, 'textureRepeatU', 0.1, 5, 0.1)
+      .name('Repeat U')
+      .onChange(() => this.clothSimulation.updateTexture());
+
+    textureFolder
+      .add(textureConfig, 'textureRepeatV', 0.1, 5, 0.1)
+      .name('Repeat V')
+      .onChange(() => this.clothSimulation.updateTexture());
+
+    textureFolder
+      .add(textureConfig, 'textureOffsetU', 0, 1, 0.01)
+      .name('Offset U')
+      .onChange(() => this.clothSimulation.updateTexture());
+
+    textureFolder
+      .add(textureConfig, 'textureOffsetV', 0, 1, 0.01)
+      .name('Offset V')
+      .onChange(() => this.clothSimulation.updateTexture());
+  }
+
+  private createTextureUploader(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    
+    input.onchange = (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (file) {
+        this.loadTextureFromFile(file);
+      }
+    };
+    
+    document.body.appendChild(input);
+    input.click();
+    document.body.removeChild(input);
+  }
+
+  private loadTextureFromFile(file: File): void {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const imageUrl = event.target?.result as string;
+      if (imageUrl) {
+        const loader = new TextureLoader();
+        loader.load(imageUrl, (texture) => {
+          // Configure texture settings
+          texture.wrapS = texture.wrapT = RepeatWrapping;
+          texture.needsUpdate = true;
+          
+          textureConfig.customTexture = texture;
+          textureConfig.useCustomTexture = true;
+          
+          this.clothSimulation.updateTexture();
+          
+          // Update the GUI controller to reflect the change
+          this.gui.controllers.forEach(controller => {
+            if (controller.property === 'useCustomTexture') {
+              controller.updateDisplay();
+            }
+          });
+        });
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   private setupPhysicsControls(clothFolder: GUI): void {
