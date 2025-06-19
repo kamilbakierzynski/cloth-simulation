@@ -24,6 +24,9 @@ let clothSimulation: ClothSimulation;
 let interactionHandler: InteractionHandler;
 
 let lastTime = 0;
+const targetFPS = 60;
+const targetFrameTime = 1000 / targetFPS; // 16.67ms for 60fps
+let frameTimeAccumulator = 0;
 
 init();
 animate();
@@ -63,24 +66,34 @@ function animate(currentTime: number = 0): void {
   requestAnimationFrame(animate);
 
   const deltaTime = currentTime - lastTime;
-  lastTime = currentTime;
   
-  // Convert from milliseconds to seconds and clamp to reasonable range
-  const dt = Math.min(deltaTime / 1000, 0.033); // Max 33ms (30fps minimum)
+  // Accumulate frame time to control frame rate
+  frameTimeAccumulator += deltaTime;
+  
+  // Only update if enough time has passed for 60fps
+  if (frameTimeAccumulator >= targetFrameTime) {
+    lastTime = currentTime;
+    
+    // Use fixed delta time for 60fps (16.67ms)
+    const dt = targetFrameTime / 1000; // Convert to seconds
 
-  stats.begin();
+    stats.begin();
 
-  if (resizeRendererToDisplaySize(renderer)) {
-    const canvas = renderer.domElement;
-    camera.aspect = canvas.clientWidth / canvas.clientHeight;
-    camera.updateProjectionMatrix();
+    if (resizeRendererToDisplaySize(renderer)) {
+      const canvas = renderer.domElement;
+      camera.aspect = canvas.clientWidth / canvas.clientHeight;
+      camera.updateProjectionMatrix();
+    }
+
+    cameraControls.update();
+
+    clothSimulation.update(dt);
+
+    renderer.render(scene, camera);
+    
+    stats.end();
+    
+    // Reset accumulator, keeping any overflow for next frame
+    frameTimeAccumulator -= targetFrameTime;
   }
-
-  cameraControls.update();
-
-  clothSimulation.update(dt);
-
-  renderer.render(scene, camera);
-  
-  stats.end();
 }

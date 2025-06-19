@@ -99,17 +99,21 @@ export class WindSimulation {
     const spatialVariation = 1.0 + 0.3 * Math.sin(particle.position.x * 3 + this.windTime) * 
                              Math.cos(particle.position.z * 2 + this.windTime * 0.7);
     
-    // Calculate final wind force
+    // Calculate frame-rate independent wind force
+    // Base wind strength scaled by delta time for frame-rate independence
+    const baseWindStrength = clothParams.windStrength * this.currentWindMultiplier * spatialVariation;
+    const frameIndependentForce = baseWindStrength * deltaTime * 0.1; // 0.1 is the scaling factor
+    
     const windForce = windDirection
       .clone()
-      .multiplyScalar(clothParams.windStrength * this.currentWindMultiplier * spatialVariation * 0.001);
+      .multiplyScalar(frameIndependentForce);
     
-    // Add upward component during gusts
+    // Add upward component during gusts - also frame-rate independent
     if (this.currentWindMultiplier > 0.6) {
-      windForce.y += clothParams.windStrength * this.currentWindMultiplier * 0.0005;
+      windForce.y += clothParams.windStrength * this.currentWindMultiplier * deltaTime * 0.05;
     }
     
-    // Apply the wind force with delta time
+    // Apply the wind force (no additional delta time scaling needed)
     particle.addForce(windForce, deltaTime);
   }
 }
