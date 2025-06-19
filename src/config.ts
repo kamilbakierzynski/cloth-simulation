@@ -3,9 +3,9 @@ export const CANVAS_ID = 'scene';
 export const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 50,
-  segmentsY: 50,
-  breakingTension: 4, // increased from 0.7 for stronger cloth
+  segmentsX: 100,
+  segmentsY: 100,
+  breakingTension: 10, // increased from 0.7 for stronger cloth
   reinforcementStrength: 6,
   showTensionColors: false,
   enableTensionBreaking: true,
@@ -34,7 +34,7 @@ export const ballConfig = {
 
 export const physicsConfig = {
   gravity: 0.06, // per second - reduced from 0.08 for gentler motion
-  damping: 0.3, // per second - increased damping for smoother movement
+  damping: 0.6, // per second - increased damping for smoother movement
   constraintIterations: 5,
   constraintCorrectionFactor: 0.8,
 };
