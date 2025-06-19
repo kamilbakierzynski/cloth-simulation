@@ -45,6 +45,14 @@ let gui: GUI
 
 const animation = { enabled: true, play: true }
 
+// Cloth parameters
+const clothParams = {
+  width: 2,
+  height: 2,
+  segmentsX: 20,
+  segmentsY: 20,
+}
+
 init()
 animate()
 
@@ -172,6 +180,17 @@ function init() {
     const cameraFolder = gui.addFolder('Camera')
     cameraFolder.add(cameraControls, 'autoRotate')
 
+    const clothFolder = gui.addFolder('Cloth')
+    clothFolder.add(clothParams, 'segmentsX', 2, 50, 1).name('Segments X').onFinishChange(() => {
+      if ((window as any).clothMesh) scene.remove((window as any).clothMesh)
+      createCloth()
+    })
+    clothFolder.add(clothParams, 'segmentsY', 2, 50, 1).name('Segments Y').onFinishChange(() => {
+      if ((window as any).clothMesh) scene.remove((window as any).clothMesh)
+      createCloth()
+    })
+    clothFolder.open()
+
     // persist GUI state in local storage on changes
     gui.onFinishChange(() => {
       const guiState = gui.save()
@@ -192,121 +211,124 @@ function init() {
     gui.close()
   }
 
-  // ===== CLOTH SIMULATION =====
-  // Cloth parameters
-  const clothWidth = 2
-  const clothHeight = 2
-  const segmentsX = 20
-  const segmentsY = 20
-  const restDistanceX = clothWidth / (segmentsX - 1)
-  const restDistanceY = clothHeight / (segmentsY - 1)
+  function createCloth() {
+    const { width, height, segmentsX, segmentsY } = clothParams
+    const restDistanceX = width / (segmentsX - 1)
+    const restDistanceY = height / (segmentsY - 1)
 
-  // Particle class
-  class Particle {
-    position: Vector3
-    previous: Vector3
-    original: Vector3
-    mass: number = 1
-    pinned: boolean = false
-    constructor(x: number, y: number, z: number) {
-      this.position = new Vector3(x, y, z)
-      this.previous = this.position.clone()
-      this.original = this.position.clone()
-    }
-    addForce(force: Vector3) {
-      if (!this.pinned) this.position.add(force)
-    }
-    integrate() {
-      if (this.pinned) return
-      const temp = this.position.clone()
-      // Verlet integration
-      this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.98))
-      this.position.y -= 0.002 // gravity
-      this.previous.copy(temp)
-    }
-  }
-
-  // Create particles grid
-  const particles: Particle[][] = []
-  for (let y = 0; y < segmentsY; y++) {
-    particles[y] = []
-    for (let x = 0; x < segmentsX; x++) {
-      particles[y][x] = new Particle(
-        (x / (segmentsX - 1) - 0.5) * clothWidth,
-        1.5,
-        (y / (segmentsY - 1) - 0.5) * clothHeight
-      )
-    }
-  }
-  // Pin top corners
-  particles[0][0].pinned = true
-  particles[0][segmentsX - 1].pinned = true
-
-  // Constraints
-  const constraints: [Particle, Particle, number][] = []
-  for (let y = 0; y < segmentsY; y++) {
-    for (let x = 0; x < segmentsX; x++) {
-      if (x < segmentsX - 1)
-        constraints.push([particles[y][x], particles[y][x + 1], restDistanceX])
-      if (y < segmentsY - 1)
-        constraints.push([particles[y][x], particles[y + 1][x], restDistanceY])
-    }
-  }
-
-  // Geometry for rendering
-  const clothGeometry = new BufferGeometry()
-  const positions = new Float32Array(segmentsX * segmentsY * 3)
-  clothGeometry.setAttribute('position', new BufferAttribute(positions, 3))
-  const clothMaterial = new LineBasicMaterial({ color: 0x00bfff })
-  const clothMesh = new LineSegments(clothGeometry, clothMaterial)
-  scene.add(clothMesh)
-
-  function satisfyConstraints() {
-    for (const [p1, p2, dist] of constraints) {
-      const diff = p2.position.clone().sub(p1.position)
-      const currentDist = diff.length()
-      if (currentDist === 0) continue
-      const correction = diff.multiplyScalar(0.5 * (1 - dist / currentDist))
-      if (!p1.pinned) p1.position.add(correction)
-      if (!p2.pinned) p2.position.sub(correction)
-    }
-  }
-
-  function updateCloth() {
-    // Integrate
-    for (let y = 0; y < segmentsY; y++)
-      for (let x = 0; x < segmentsX; x++)
-        particles[y][x].integrate()
-    // Satisfy constraints
-    for (let i = 0; i < 3; i++) satisfyConstraints()
-    // Update geometry
-    let idx = 0
-    for (let y = 0; y < segmentsY; y++) {
-      for (let x = 0; x < segmentsX; x++) {
-        const p = particles[y][x].position
-        positions[idx++] = p.x
-        positions[idx++] = p.y
-        positions[idx++] = p.z
+    // Particle class
+    class Particle {
+      position: Vector3
+      previous: Vector3
+      original: Vector3
+      mass: number = 1
+      pinned: boolean = false
+      constructor(x: number, y: number, z: number) {
+        this.position = new Vector3(x, y, z)
+        this.previous = this.position.clone()
+        this.original = this.position.clone()
+      }
+      addForce(force: Vector3) {
+        if (!this.pinned) this.position.add(force)
+      }
+      integrate() {
+        if (this.pinned) return
+        const temp = this.position.clone()
+        // Verlet integration
+        this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.98))
+        this.position.y -= 0.002 // gravity
+        this.previous.copy(temp)
       }
     }
-    clothGeometry.attributes.position.needsUpdate = true
-    // Update line segments
-    const lines: number[] = []
+
+    // Create particles grid
+    const particles: Particle[][] = []
     for (let y = 0; y < segmentsY; y++) {
+      particles[y] = []
       for (let x = 0; x < segmentsX; x++) {
-        if (x < segmentsX - 1) {
-          lines.push(y * segmentsX + x, y * segmentsX + x + 1)
-        }
-        if (y < segmentsY - 1) {
-          lines.push(y * segmentsX + x, (y + 1) * segmentsX + x)
-        }
+        particles[y][x] = new Particle(
+          (x / (segmentsX - 1) - 0.5) * width,
+          1.5,
+          (y / (segmentsY - 1) - 0.5) * height
+        )
       }
     }
-    clothGeometry.setIndex(lines)
+
+    // Pin top corners
+    particles[0][0].pinned = true
+    particles[0][segmentsX - 1].pinned = true
+
+    // Constraints
+    const constraints: [Particle, Particle, number][] = []
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        if (x < segmentsX - 1)
+          constraints.push([particles[y][x], particles[y][x + 1], restDistanceX])
+        if (y < segmentsY - 1)
+          constraints.push([particles[y][x], particles[y + 1][x], restDistanceY])
+      }
+    }
+
+    // Geometry for rendering
+    const clothGeometry = new BufferGeometry()
+    const positions = new Float32Array(segmentsX * segmentsY * 3)
+    clothGeometry.setAttribute('position', new BufferAttribute(positions, 3))
+    const clothMaterial = new LineBasicMaterial({ color: 0x00bfff })
+    const clothMesh = new LineSegments(clothGeometry, clothMaterial)
+    scene.add(clothMesh)
+
+    function satisfyConstraints() {
+      for (const [p1, p2, dist] of constraints) {
+        const diff = p2.position.clone().sub(p1.position)
+        const currentDist = diff.length()
+        if (currentDist === 0) continue
+        const correction = diff.multiplyScalar(0.5 * (1 - dist / currentDist))
+        if (!p1.pinned) p1.position.add(correction)
+        if (!p2.pinned) p2.position.sub(correction)
+      }
+    }
+
+    function updateCloth() {
+      // Integrate
+      for (let y = 0; y < segmentsY; y++)
+        for (let x = 0; x < segmentsX; x++)
+          particles[y][x].integrate()
+      // Satisfy constraints
+      for (let i = 0; i < 3; i++) satisfyConstraints()
+      // Update geometry
+      let idx = 0
+      for (let y = 0; y < segmentsY; y++) {
+        for (let x = 0; x < segmentsX; x++) {
+          const p = particles[y][x].position
+          positions[idx++] = p.x
+          positions[idx++] = p.y
+          positions[idx++] = p.z
+        }
+      }
+      clothGeometry.attributes.position.needsUpdate = true
+      // Update line segments
+      const lines: number[] = []
+      for (let y = 0; y < segmentsY; y++) {
+        for (let x = 0; x < segmentsX; x++) {
+          if (x < segmentsX - 1) {
+            lines.push(y * segmentsX + x, y * segmentsX + x + 1)
+          }
+          if (y < segmentsY - 1) {
+            lines.push(y * segmentsX + x, (y + 1) * segmentsX + x)
+          }
+        }
+      }
+      clothGeometry.setIndex(lines)
+    }
+
+    // Expose updateCloth for animation loop
+    ;(window as any).updateCloth = updateCloth
+    // Expose mesh for removal
+    ;(window as any).clothMesh = clothMesh
   }
 
-  // Expose updateCloth for animation loop
-  ;(window as any).updateCloth = updateCloth
+  // Initial cloth creation
+  createCloth()
 }
 
 function animate() {
