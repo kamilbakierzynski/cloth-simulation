@@ -3,9 +3,9 @@ export const CANVAS_ID = 'scene';
 export const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 40, // Reduced from 80 for better performance
-  segmentsY: 40, // Reduced from 80 for better performance
-  breakingTension: 3.7, // Softer breaking tension for more flexible fabric
+  segmentsX: 80, // Reduced from 80 for better performance
+  segmentsY: 80, // Reduced from 80 for better performance
+  breakingTension: 5, // Softer breaking tension for more flexible fabric
   reinforcementStrength: 4, // Reduced for more natural fabric behavior
   showTensionColors: false,
   enableTensionBreaking: true,
