@@ -66,7 +66,7 @@ export class GUIManager {
       .name('Ball Impact Strength');
       
     clothFolder
-      .add(clothParams, 'ballBreakThreshold', 0.05, 0.5, 0.01)
+      .add(clothParams, 'ballBreakThreshold', 1.0, 20.0, 0.5)
       .name('Ball Break Threshold');
       
     clothFolder
