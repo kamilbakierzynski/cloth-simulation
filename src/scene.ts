@@ -4,16 +4,11 @@ import {
   AxesHelper,
   BufferAttribute,
   BufferGeometry,
-  Clock,
-  GridHelper,
   LineBasicMaterial,
   LineSegments,
   LoadingManager,
-  Mesh,
-  MeshLambertMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
-  PlaneGeometry,
   PointLight,
   PointLightHelper,
   Scene,
@@ -22,7 +17,6 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import Stats from 'stats.js'
-import * as animations from './helpers/animations'
 import { toggleFullScreen } from './helpers/fullscreen'
 import { resizeRendererToDisplaySize } from './helpers/responsiveness'
 import './style.css'
@@ -39,11 +33,8 @@ let camera: PerspectiveCamera
 let cameraControls: OrbitControls
 let axesHelper: AxesHelper
 let pointLightHelper: PointLightHelper
-let clock: Clock
 let stats: Stats
 let gui: GUI
-
-const animation = { enabled: true, play: true }
 
 // Cloth parameters
 const clothParams = {
@@ -64,6 +55,7 @@ function init() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = PCFSoftShadowMap
+    renderer.setClearColor(0x000000, 1) // Set background to black
     scene = new Scene()
   }
 
@@ -103,32 +95,19 @@ function init() {
 
   // ===== 📦 OBJECTS =====
   {
-    const planeGeometry = new PlaneGeometry(3, 3)
-    const planeMaterial = new MeshLambertMaterial({
-      color: 'gray',
-      emissive: 'teal',
-      emissiveIntensity: 0.2,
-      side: 2,
-      transparent: true,
-      opacity: 0.4,
-    })
-    const plane = new Mesh(planeGeometry, planeMaterial)
-    plane.rotateX(Math.PI / 2)
-    plane.receiveShadow = true
-
-    scene.add(plane)
+    // Plane removed - no longer needed
   }
 
   // ===== 🎥 CAMERA =====
   {
     camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000)
-    camera.position.set(2, 2, 5)
+    camera.position.set(1, 3, 3)
   }
 
   // ===== 🕹️ CONTROLS =====
   {
     cameraControls = new OrbitControls(camera, canvas)
-    cameraControls.target.set(0, 0, 0)
+    cameraControls.target.set(0, 2, 0)
     cameraControls.enableDamping = true
     cameraControls.autoRotate = false
     cameraControls.update()
@@ -151,14 +130,11 @@ function init() {
     pointLightHelper.visible = false
     scene.add(pointLightHelper)
 
-    const gridHelper = new GridHelper(20, 20, 'teal', 'darkgray')
-    gridHelper.position.y = -0.01
-    scene.add(gridHelper)
+    // Grid helper removed - no longer needed
   }
 
   // ===== 📈 STATS & CLOCK =====
   {
-    clock = new Clock()
     stats = new Stats()
     document.body.appendChild(stats.dom)
   }
@@ -166,8 +142,6 @@ function init() {
   // ==== 🐞 DEBUG GUI ====
   {
     gui = new GUI({ title: '🐞 Debug GUI', width: 300 })
-
-    const controlsFolder = gui.addFolder('Controls')
 
     const lightsFolder = gui.addFolder('Lights')
     lightsFolder.add(pointLight, 'visible').name('point light')
@@ -248,7 +222,7 @@ function init() {
       for (let x = 0; x < segmentsX; x++) {
         particles[y][x] = new Particle(
           (x / (segmentsX - 1) - 0.5) * width,
-          1.5,
+          3.0,
           (y / (segmentsY - 1) - 0.5) * height
         )
       }
