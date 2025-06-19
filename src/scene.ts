@@ -421,6 +421,7 @@ function init() {
     }
 
     const balls: Ball[] = [];
+    const maxBalls = 10; // Maximum number of balls allowed at once
 
     function createBall(position: Vector3): Ball {
       const ball: Ball = {
@@ -434,7 +435,18 @@ function init() {
       };
       ball.mesh.position.copy(position);
       scene.add(ball.mesh);
+      
+      // Add new ball to the queue
       balls.push(ball);
+      
+      // Remove oldest balls if we exceed the limit (FIFO queue)
+      while (balls.length > maxBalls) {
+        const oldestBall = balls.shift(); // Remove from front of array (oldest)
+        if (oldestBall) {
+          scene.remove(oldestBall.mesh);
+        }
+      }
+      
       return ball;
     }
 
