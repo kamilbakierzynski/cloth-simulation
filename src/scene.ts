@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DoubleSide,
   LineBasicMaterial,
   LineSegments,
   LoadingManager,
@@ -10,6 +11,7 @@ import {
   MeshBasicMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   Raycaster,
   Scene,
   SphereGeometry,
@@ -55,6 +57,11 @@ const clothParams = {
   windDirectionZ: 0.2, // Wind direction Z component
   windVariability: 0.1, // How much the wind varies (0 = constant, 1 = very variable)
   windGusts: true, // Enable/disable wind gusts
+  // Ground collision parameters
+  enableGroundCollision: true, // Enable/disable ground collision
+  groundHeight: 0.0, // Height of the ground plane
+  groundBounce: 0.3, // Bounce factor when hitting ground (0 = no bounce, 1 = perfect bounce)
+  groundFriction: 0.8, // Friction factor for horizontal movement on ground
 };
 
 // Scissors mode
@@ -86,7 +93,37 @@ let windPhase = 'calm'; // Current wind phase: 'calm', 'building', 'gust', 'dyin
 let windPhaseTimer = 0; // Timer for current wind phase
 let currentWindMultiplier = 0; // Current wind strength multiplier
 
-// Global ball functions
+// Global ground plane management
+let groundPlane: Mesh | null = null;
+
+function createGroundPlane() {
+  // Remove existing ground plane if it exists
+  if (groundPlane) {
+    scene.remove(groundPlane);
+  }
+  
+  const groundGeometry = new PlaneGeometry(8, 8);
+  const groundMaterial = new MeshBasicMaterial({ 
+    color: 0x444444, 
+    transparent: true, 
+    opacity: 0.3,
+    side: DoubleSide
+  });
+  groundPlane = new Mesh(groundGeometry, groundMaterial);
+  groundPlane.rotation.x = -Math.PI / 2; // Rotate to be horizontal
+  groundPlane.position.y = clothParams.groundHeight;
+  groundPlane.name = 'groundPlane';
+  scene.add(groundPlane);
+  
+  return groundPlane;
+}
+
+function updateGroundPlane() {
+  if (groundPlane) {
+    groundPlane.position.y = clothParams.groundHeight;
+    groundPlane.visible = clothParams.enableGroundCollision;
+  }
+}
 function createBall(position: Vector3): Ball {
   const ball: Ball = {
     position: position.clone(),
@@ -374,6 +411,33 @@ function init() {
         // No need to recreate cloth, this affects runtime behavior
       });
     
+    // Ground collision controls
+    const groundFolder = clothFolder.addFolder('Ground Collision');
+    groundFolder
+      .add(clothParams, 'enableGroundCollision')
+      .name('Enable Ground Collision')
+      .onChange(() => {
+        updateGroundPlane();
+      });
+    groundFolder
+      .add(clothParams, 'groundHeight', -2.0, 2.0, 0.1)
+      .name('Ground Height')
+      .onChange(() => {
+        updateGroundPlane();
+      });
+    groundFolder
+      .add(clothParams, 'groundBounce', 0.0, 1.0, 0.01)
+      .name('Ground Bounce')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    groundFolder
+      .add(clothParams, 'groundFriction', 0.0, 1.0, 0.01)
+      .name('Ground Friction')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -467,6 +531,25 @@ function init() {
         this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.995));
         this.position.y -= 0.0005; // reduced gravity for less sagging
         this.previous.copy(temp);
+        
+        // Ground collision
+        if (clothParams.enableGroundCollision && this.position.y < clothParams.groundHeight) {
+          // Calculate velocity from Verlet integration
+          const velocity = this.position.clone().sub(this.previous);
+          
+          // Position correction - place particle on ground
+          this.position.y = clothParams.groundHeight;
+          
+          // Apply bounce to vertical velocity
+          velocity.y *= -clothParams.groundBounce;
+          
+          // Apply friction to horizontal velocities
+          velocity.x *= clothParams.groundFriction;
+          velocity.z *= clothParams.groundFriction;
+          
+          // Update previous position based on modified velocity
+          this.previous.copy(this.position.clone().sub(velocity));
+        }
       }
     }
 
@@ -533,6 +616,9 @@ function init() {
     const clothMaterial = new LineBasicMaterial({ vertexColors: true });
     const clothMesh = new LineSegments(clothGeometry, clothMaterial);
     scene.add(clothMesh);
+
+    // Create ground plane
+    createGroundPlane();
 
     function updateBalls() {
       currentFrame++; // Increment frame counter
@@ -890,6 +976,9 @@ function init() {
     function updateCloth() {
       // Update wind simulation
       updateWindSimulation();
+      
+      // Update ground plane position and visibility
+      updateGroundPlane();
       
       // Integrate
       for (let y = 0; y < segmentsY; y++)
