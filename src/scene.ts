@@ -2,22 +2,24 @@ import GUI from 'lil-gui'
 import {
   AmbientLight,
   AxesHelper,
-  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   Clock,
   GridHelper,
+  LineBasicMaterial,
+  LineSegments,
   LoadingManager,
   Mesh,
   MeshLambertMaterial,
-  MeshStandardMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
   PointLightHelper,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from 'three'
-import { DragControls } from 'three/addons/controls/DragControls.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import Stats from 'stats.js'
 import * as animations from './helpers/animations'
@@ -33,10 +35,8 @@ let scene: Scene
 let loadingManager: LoadingManager
 let ambientLight: AmbientLight
 let pointLight: PointLight
-let cube: Mesh
 let camera: PerspectiveCamera
 let cameraControls: OrbitControls
-let dragControls: DragControls
 let axesHelper: AxesHelper
 let pointLightHelper: PointLightHelper
 let clock: Clock
@@ -95,17 +95,6 @@ function init() {
 
   // ===== 📦 OBJECTS =====
   {
-    const sideLength = 1
-    const cubeGeometry = new BoxGeometry(sideLength, sideLength, sideLength)
-    const cubeMaterial = new MeshStandardMaterial({
-      color: '#f69f1f',
-      metalness: 0.5,
-      roughness: 0.7,
-    })
-    cube = new Mesh(cubeGeometry, cubeMaterial)
-    cube.castShadow = true
-    cube.position.y = 0.5
-
     const planeGeometry = new PlaneGeometry(3, 3)
     const planeMaterial = new MeshLambertMaterial({
       color: 'gray',
@@ -119,7 +108,6 @@ function init() {
     plane.rotateX(Math.PI / 2)
     plane.receiveShadow = true
 
-    scene.add(cube)
     scene.add(plane)
   }
 
@@ -132,41 +120,10 @@ function init() {
   // ===== 🕹️ CONTROLS =====
   {
     cameraControls = new OrbitControls(camera, canvas)
-    cameraControls.target = cube.position.clone()
+    cameraControls.target.set(0, 0, 0)
     cameraControls.enableDamping = true
     cameraControls.autoRotate = false
     cameraControls.update()
-
-    dragControls = new DragControls([cube], camera, renderer.domElement)
-    dragControls.addEventListener('hoveron', (event) => {
-      const mesh = event.object as Mesh
-      const material = mesh.material as MeshStandardMaterial
-      material.emissive.set('green')
-    })
-    dragControls.addEventListener('hoveroff', (event) => {
-      const mesh = event.object as Mesh
-      const material = mesh.material as MeshStandardMaterial
-      material.emissive.set('black')
-    })
-    dragControls.addEventListener('dragstart', (event) => {
-      const mesh = event.object as Mesh
-      const material = mesh.material as MeshStandardMaterial
-      cameraControls.enabled = false
-      animation.play = false
-      material.emissive.set('orange')
-      material.opacity = 0.7
-      material.needsUpdate = true
-    })
-    dragControls.addEventListener('dragend', (event) => {
-      cameraControls.enabled = true
-      animation.play = true
-      const mesh = event.object as Mesh
-      const material = mesh.material as MeshStandardMaterial
-      material.emissive.set('black')
-      material.opacity = 1
-      material.needsUpdate = true
-    })
-    dragControls.enabled = false
 
     // Full screen
     window.addEventListener('dblclick', (event) => {
@@ -202,40 +159,7 @@ function init() {
   {
     gui = new GUI({ title: '🐞 Debug GUI', width: 300 })
 
-    const cubeOneFolder = gui.addFolder('Cube one')
-
-    cubeOneFolder.add(cube.position, 'x').min(-5).max(5).step(0.5).name('pos x')
-    cubeOneFolder
-      .add(cube.position, 'y')
-      .min(-5)
-      .max(5)
-      .step(1)
-      .name('pos y')
-      .onChange(() => (animation.play = false))
-      .onFinishChange(() => (animation.play = true))
-    cubeOneFolder.add(cube.position, 'z').min(-5).max(5).step(0.5).name('pos z')
-
-    cubeOneFolder.add(cube.material as MeshStandardMaterial, 'wireframe')
-    cubeOneFolder.addColor(cube.material as MeshStandardMaterial, 'color')
-    cubeOneFolder.add(cube.material as MeshStandardMaterial, 'metalness', 0, 1, 0.1)
-    cubeOneFolder.add(cube.material as MeshStandardMaterial, 'roughness', 0, 1, 0.1)
-
-    cubeOneFolder
-      .add(cube.rotation, 'x', -Math.PI * 2, Math.PI * 2, Math.PI / 4)
-      .name('rotate x')
-    cubeOneFolder
-      .add(cube.rotation, 'y', -Math.PI * 2, Math.PI * 2, Math.PI / 4)
-      .name('rotate y')
-      .onChange(() => (animation.play = false))
-      .onFinishChange(() => (animation.play = true))
-    cubeOneFolder
-      .add(cube.rotation, 'z', -Math.PI * 2, Math.PI * 2, Math.PI / 4)
-      .name('rotate z')
-
-    cubeOneFolder.add(animation, 'enabled').name('animated')
-
     const controlsFolder = gui.addFolder('Controls')
-    controlsFolder.add(dragControls, 'enabled').name('drag controls')
 
     const lightsFolder = gui.addFolder('Lights')
     lightsFolder.add(pointLight, 'visible').name('point light')
@@ -267,16 +191,128 @@ function init() {
 
     gui.close()
   }
+
+  // ===== CLOTH SIMULATION =====
+  // Cloth parameters
+  const clothWidth = 2
+  const clothHeight = 2
+  const segmentsX = 20
+  const segmentsY = 20
+  const restDistanceX = clothWidth / (segmentsX - 1)
+  const restDistanceY = clothHeight / (segmentsY - 1)
+
+  // Particle class
+  class Particle {
+    position: Vector3
+    previous: Vector3
+    original: Vector3
+    mass: number = 1
+    pinned: boolean = false
+    constructor(x: number, y: number, z: number) {
+      this.position = new Vector3(x, y, z)
+      this.previous = this.position.clone()
+      this.original = this.position.clone()
+    }
+    addForce(force: Vector3) {
+      if (!this.pinned) this.position.add(force)
+    }
+    integrate() {
+      if (this.pinned) return
+      const temp = this.position.clone()
+      // Verlet integration
+      this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.98))
+      this.position.y -= 0.002 // gravity
+      this.previous.copy(temp)
+    }
+  }
+
+  // Create particles grid
+  const particles: Particle[][] = []
+  for (let y = 0; y < segmentsY; y++) {
+    particles[y] = []
+    for (let x = 0; x < segmentsX; x++) {
+      particles[y][x] = new Particle(
+        (x / (segmentsX - 1) - 0.5) * clothWidth,
+        1.5,
+        (y / (segmentsY - 1) - 0.5) * clothHeight
+      )
+    }
+  }
+  // Pin top corners
+  particles[0][0].pinned = true
+  particles[0][segmentsX - 1].pinned = true
+
+  // Constraints
+  const constraints: [Particle, Particle, number][] = []
+  for (let y = 0; y < segmentsY; y++) {
+    for (let x = 0; x < segmentsX; x++) {
+      if (x < segmentsX - 1)
+        constraints.push([particles[y][x], particles[y][x + 1], restDistanceX])
+      if (y < segmentsY - 1)
+        constraints.push([particles[y][x], particles[y + 1][x], restDistanceY])
+    }
+  }
+
+  // Geometry for rendering
+  const clothGeometry = new BufferGeometry()
+  const positions = new Float32Array(segmentsX * segmentsY * 3)
+  clothGeometry.setAttribute('position', new BufferAttribute(positions, 3))
+  const clothMaterial = new LineBasicMaterial({ color: 0x00bfff })
+  const clothMesh = new LineSegments(clothGeometry, clothMaterial)
+  scene.add(clothMesh)
+
+  function satisfyConstraints() {
+    for (const [p1, p2, dist] of constraints) {
+      const diff = p2.position.clone().sub(p1.position)
+      const currentDist = diff.length()
+      if (currentDist === 0) continue
+      const correction = diff.multiplyScalar(0.5 * (1 - dist / currentDist))
+      if (!p1.pinned) p1.position.add(correction)
+      if (!p2.pinned) p2.position.sub(correction)
+    }
+  }
+
+  function updateCloth() {
+    // Integrate
+    for (let y = 0; y < segmentsY; y++)
+      for (let x = 0; x < segmentsX; x++)
+        particles[y][x].integrate()
+    // Satisfy constraints
+    for (let i = 0; i < 3; i++) satisfyConstraints()
+    // Update geometry
+    let idx = 0
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        const p = particles[y][x].position
+        positions[idx++] = p.x
+        positions[idx++] = p.y
+        positions[idx++] = p.z
+      }
+    }
+    clothGeometry.attributes.position.needsUpdate = true
+    // Update line segments
+    const lines: number[] = []
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        if (x < segmentsX - 1) {
+          lines.push(y * segmentsX + x, y * segmentsX + x + 1)
+        }
+        if (y < segmentsY - 1) {
+          lines.push(y * segmentsX + x, (y + 1) * segmentsX + x)
+        }
+      }
+    }
+    clothGeometry.setIndex(lines)
+  }
+
+  // Expose updateCloth for animation loop
+  ;(window as any).updateCloth = updateCloth
 }
 
 function animate() {
   requestAnimationFrame(animate)
 
   stats.begin()
-  if (animation.enabled && animation.play) {
-    animations.rotate(cube, clock, Math.PI / 3)
-    animations.bounce(cube, clock, 1, 0.5, 0.5)
-  }
 
   if (resizeRendererToDisplaySize(renderer)) {
     const canvas = renderer.domElement
@@ -285,6 +321,11 @@ function animate() {
   }
 
   cameraControls.update()
+
+  // Update cloth simulation if available
+  if ((window as any).updateCloth) {
+    (window as any).updateCloth();
+  }
 
   renderer.render(scene, camera)
   stats.end()
