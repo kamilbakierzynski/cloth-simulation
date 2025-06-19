@@ -10,7 +10,7 @@ export const clothParams = {
   showTensionColors: false,
   enableTensionBreaking: true, // Actually disabled to prevent jagged tearing effects
   ballImpactStrength: 0.8, // Reduced impact strength
-  ballBreakThreshold: 15.0, // Much higher threshold to prevent easy tearing
+  ballBreakThreshold: 8.0, // Lower threshold for easier tearing
   enableBallColorChange: false,
   holeCreationRadius: 0.15, // Larger holes to ensure balls can pass through reliably
   enableWind: true, // Disabled wind to stop rippling
