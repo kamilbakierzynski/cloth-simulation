@@ -47,6 +47,7 @@ const clothParams = {
   ballImpactStrength: 1.2, // Increased from 0.8 for stronger impact
   ballBreakThreshold: 0.1, // Reduced from 0.15 to break easier
   enableBallColorChange: true, // Enable/disable ball color change on collision
+  holeCreationRadius: 0.15, // Radius for hole creation (smaller = more precise holes)
 };
 
 // Scissors mode
@@ -64,10 +65,13 @@ interface Ball {
   velocity: Vector3;
   radius: number;
   mesh: Mesh;
+  hasHitCloth: boolean; // Track if ball has already created a hole
+  lastCollisionFrame: number; // Track when last collision occurred
 }
 
 const balls: Ball[] = [];
 const maxBalls = 10; // Maximum number of balls allowed at once
+let currentFrame = 0; // Global frame counter for collision tracking
 
 // Global ball functions
 function createBall(position: Vector3): Ball {
@@ -78,7 +82,9 @@ function createBall(position: Vector3): Ball {
     mesh: new Mesh(
       new SphereGeometry(0.08, 16, 16),
       new MeshBasicMaterial({ color: 0xff4444 })
-    )
+    ),
+    hasHitCloth: false,
+    lastCollisionFrame: -1
   };
   ball.mesh.position.copy(position);
   scene.add(ball.mesh);
@@ -305,6 +311,12 @@ function init() {
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
+    clothFolder
+      .add(clothParams, 'holeCreationRadius', 0.05, 0.3, 0.01)
+      .name('Hole Creation Radius')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -466,6 +478,8 @@ function init() {
     scene.add(clothMesh);
 
     function updateBalls() {
+      currentFrame++; // Increment frame counter
+      
       for (const ball of balls) {
         // Store previous position for swept collision detection
         const prevPosition = ball.position.clone();
@@ -488,8 +502,17 @@ function init() {
         const ballMovement = ball.position.clone().sub(prevPosition);
         const movementLength = ballMovement.length();
         
+        // Skip collision detection if ball has recently collided (prevent multiple holes)
+        const frameCooldown = 10; // Frames to wait before allowing another hole-creating collision
+        const canCreateHole = !ball.hasHitCloth || (currentFrame - ball.lastCollisionFrame) > frameCooldown;
+        
         if (movementLength > 0) {
           // Swept sphere collision detection
+          let closestCollisionDistance = Infinity;
+          let closestCollisionParticle: any = null;
+          let closestCollisionData: any = null;
+          
+          // First pass: find the closest collision
           for (let y = 0; y < segmentsY && !hasCollided; y++) {
             for (let x = 0; x < segmentsX && !hasCollided; x++) {
               const particle = particles[y][x];
@@ -509,97 +532,155 @@ function init() {
                 // Check if collision occurs within this frame's movement
                 const t = Math.min(t1, t2);
                 if (t >= 0 && t <= 1) {
-                  // Collision detected - calculate exact collision point
-                  const collisionPoint = prevPosition.clone().add(ballMovement.clone().multiplyScalar(t));
-                  const collisionNormal = collisionPoint.clone().sub(particle.position).normalize();
+                  const collisionDistance = t * movementLength;
+                  if (collisionDistance < closestCollisionDistance) {
+                    closestCollisionDistance = collisionDistance;
+                    closestCollisionParticle = particle;
+                    closestCollisionData = {
+                      t, x, y, ballMovement: ballMovement.clone(), 
+                      prevPosition: prevPosition.clone()
+                    };
+                  }
+                }
+              }
+            }
+          }
+          
+          // Process only the closest collision
+          if (closestCollisionParticle && closestCollisionData) {
+            const { t, x, y, ballMovement: origBallMovement, prevPosition: origPrevPos } = closestCollisionData;
+            const particle = closestCollisionParticle;
+            
+            // Collision detected - calculate exact collision point
+            const collisionPoint = origPrevPos.clone().add(origBallMovement.clone().multiplyScalar(t));
+            const collisionNormal = collisionPoint.clone().sub(particle.position).normalize();
+            
+            // Calculate impact force
+            const impactForce = ball.velocity.length();
+            
+            // Position ball at collision point with separation
+            const separation = ball.radius + 0.05;
+            ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
+            
+            if (!particle.pinned) {
+              // Apply stronger impulse for more dramatic effect
+              const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength);
+              particle.addForce(impulse);
+              
+              // Enhanced area-of-effect impact (only for visual effect, not constraint breaking)
+              const forceRadius = 0.4;
+              const maxNeighbors = 3;
+              
+              for (let ny = Math.max(0, y - maxNeighbors); ny < Math.min(segmentsY, y + maxNeighbors + 1); ny++) {
+                for (let nx = Math.max(0, x - maxNeighbors); nx < Math.min(segmentsX, x + maxNeighbors + 1); nx++) {
+                  if (ny === y && nx === x) continue;
                   
-                  // Calculate impact force
-                  const impactForce = ball.velocity.length();
+                  const nearbyParticle = particles[ny][nx];
+                  if (nearbyParticle.pinned) continue;
                   
-                  // Position ball at collision point with separation
-                  const separation = ball.radius + 0.05;
-                  ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
+                  const nearbyDistance = particle.position.distanceTo(nearbyParticle.position);
+                  if (nearbyDistance < forceRadius) {
+                    const falloff = Math.pow(1 - (nearbyDistance / forceRadius), 2);
+                    const nearbyImpulse = impulse.clone().multiplyScalar(falloff * 0.4);
+                    nearbyParticle.addForce(nearbyImpulse);
+                  }
+                }
+              }
+              
+              // Enhanced constraint breaking - only if ball can create holes and impact is strong enough
+              if (canCreateHole && impactForce > clothParams.ballBreakThreshold) {
+                ball.hasHitCloth = true;
+                ball.lastCollisionFrame = currentFrame;
+                
+                // More controlled constraint breaking - smaller radius for more precise holes
+                const breakRadius = clothParams.holeCreationRadius; // Use configurable radius
+                const brokenConstraints = [];
+                
+                for (const constraint of constraints) {
+                  if (!constraint.active) continue;
                   
-                  if (!particle.pinned) {
-                    // Apply stronger impulse for more dramatic effect
-                    const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength);
-                    particle.addForce(impulse);
+                  // Check if constraint is within break radius of the collision point
+                  const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
+                  const distanceToImpact = constraintCenter.distanceTo(collisionPoint);
+                  
+                  if (distanceToImpact < breakRadius) {
+                    const breakThreshold = constraint.reinforced 
+                      ? clothParams.ballBreakThreshold * 1.5 
+                      : clothParams.ballBreakThreshold;
                     
-                    // Enhanced area-of-effect impact
-                    const forceRadius = 0.4; // Increased radius
-                    const maxNeighbors = 3; // Increased range
+                    // More deterministic breaking - closer constraints break more easily
+                    const breakChance = Math.max(0, 1 - (distanceToImpact / breakRadius));
+                    const effectiveImpact = impactForce * breakChance;
                     
-                    for (let ny = Math.max(0, y - maxNeighbors); ny < Math.min(segmentsY, y + maxNeighbors + 1); ny++) {
-                      for (let nx = Math.max(0, x - maxNeighbors); nx < Math.min(segmentsX, x + maxNeighbors + 1); nx++) {
-                        if (ny === y && nx === x) continue;
-                        
-                        const nearbyParticle = particles[ny][nx];
-                        if (nearbyParticle.pinned) continue;
-                        
-                        const nearbyDistance = particle.position.distanceTo(nearbyParticle.position);
-                        if (nearbyDistance < forceRadius) {
-                          const falloff = Math.pow(1 - (nearbyDistance / forceRadius), 2); // Quadratic falloff
-                          const nearbyImpulse = impulse.clone().multiplyScalar(falloff * 0.4);
-                          nearbyParticle.addForce(nearbyImpulse);
-                        }
-                      }
-                    }
-                    
-                    // Enhanced constraint breaking with cascading effect
-                    if (impactForce > clothParams.ballBreakThreshold) {
-                      const breakRadius = 0.3; // Radius for constraint breaking
-                      
-                      for (const constraint of constraints) {
-                        if (!constraint.active) continue;
-                        
-                        // Check if constraint is within break radius
-                        const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
-                        const distanceToImpact = constraintCenter.distanceTo(particle.position);
-                        
-                        if (distanceToImpact < breakRadius) {
-                          const breakThreshold = constraint.reinforced 
-                            ? clothParams.ballBreakThreshold * 1.5 
-                            : clothParams.ballBreakThreshold;
-                          
-                          // Higher chance to break constraints closer to impact
-                          const breakChance = 1 - (distanceToImpact / breakRadius);
-                          const effectiveImpact = impactForce * breakChance;
-                          
-                          if (effectiveImpact > breakThreshold) {
-                            constraint.active = false;
-                            
-                            // Add dramatic particle displacement
-                            if (!constraint.p1.pinned) {
-                              const randomForce1 = new Vector3(
-                                (Math.random() - 0.5) * 0.15,
-                                (Math.random() - 0.5) * 0.15,
-                                (Math.random() - 0.5) * 0.15
-                              );
-                              constraint.p1.addForce(randomForce1);
-                            }
-                            
-                            if (!constraint.p2.pinned) {
-                              const randomForce2 = new Vector3(
-                                (Math.random() - 0.5) * 0.15,
-                                (Math.random() - 0.5) * 0.15,
-                                (Math.random() - 0.5) * 0.15
-                              );
-                              constraint.p2.addForce(randomForce2);
-                            }
-                          }
-                        }
-                      }
+                    if (effectiveImpact > breakThreshold) {
+                      constraint.active = false;
+                      brokenConstraints.push(constraint);
                     }
                   }
+                }
+                
+                // Apply displacement only to particles connected to broken constraints
+                for (const constraint of brokenConstraints) {
+                  if (!constraint.p1.pinned) {
+                    const randomForce1 = new Vector3(
+                      (Math.random() - 0.5) * 0.1,
+                      (Math.random() - 0.5) * 0.1,
+                      (Math.random() - 0.5) * 0.1
+                    );
+                    constraint.p1.addForce(randomForce1);
+                  }
                   
-                  // Reflect ball velocity with proper physics
-                  const velocityDotNormal = ball.velocity.dot(collisionNormal);
-                  ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
-                  ball.velocity.multiplyScalar(0.7); // Energy loss
+                  if (!constraint.p2.pinned) {
+                    const randomForce2 = new Vector3(
+                      (Math.random() - 0.5) * 0.1,
+                      (Math.random() - 0.5) * 0.1,
+                      (Math.random() - 0.5) * 0.1
+                    );
+                    constraint.p2.addForce(randomForce2);
+                  }
+                }
+              }
+            }
+            
+            // Reflect ball velocity with proper physics
+            const velocityDotNormal = ball.velocity.dot(collisionNormal);
+            ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
+            ball.velocity.multiplyScalar(0.7); // Energy loss
+            
+            // Visual feedback - only if enabled
+            if (clothParams.enableBallColorChange) {
+              (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on strong impact
+              setTimeout(() => {
+                (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
+              }, 150);
+            }
+            
+            hasCollided = true;
+          }
+          
+          // Fallback: Simple distance-based collision for very close particles (no hole creation)
+          if (!hasCollided) {
+            for (let y = 0; y < segmentsY && !hasCollided; y++) {
+              for (let x = 0; x < segmentsX && !hasCollided; x++) {
+                const particle = particles[y][x];
+                const currentDistance = ball.position.distanceTo(particle.position);
+                
+                if (currentDistance < ball.radius + 0.03) {
+                  const collisionNormal = ball.position.clone().sub(particle.position).normalize();
+                  const separation = ball.radius + 0.03 - currentDistance;
                   
-                  // Visual feedback - only if enabled
+                  ball.position.add(collisionNormal.clone().multiplyScalar(separation));
+                  
+                  if (!particle.pinned) {
+                    const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.3);
+                    particle.addForce(impulse);
+                  }
+                  
+                  ball.velocity.reflect(collisionNormal).multiplyScalar(0.6);
+                  
+                  // Visual feedback for fallback collision - only if enabled
                   if (clothParams.enableBallColorChange) {
-                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on strong impact
+                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444);
                     setTimeout(() => {
                       (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
                     }, 150);
@@ -608,33 +689,6 @@ function init() {
                   hasCollided = true;
                   break;
                 }
-              }
-              
-              // Fallback: Simple distance-based collision for very close particles
-              const currentDistance = ball.position.distanceTo(particle.position);
-              if (!hasCollided && currentDistance < ball.radius + 0.03) {
-                const collisionNormal = ball.position.clone().sub(particle.position).normalize();
-                const separation = ball.radius + 0.03 - currentDistance;
-                
-                ball.position.add(collisionNormal.clone().multiplyScalar(separation));
-                
-                if (!particle.pinned) {
-                  const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.5);
-                  particle.addForce(impulse);
-                }
-                
-                ball.velocity.reflect(collisionNormal).multiplyScalar(0.6);
-                
-                // Visual feedback for fallback collision - only if enabled
-                if (clothParams.enableBallColorChange) {
-                  (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on collision
-                  setTimeout(() => {
-                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
-                  }, 150);
-                }
-                
-                hasCollided = true;
-                break;
               }
             }
           }
@@ -839,6 +893,10 @@ function init() {
       
       // Set projectile color to indicate it's a fired projectile
       (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff); // Blue for projectiles
+      
+      // Reset collision tracking for new projectile
+      ball.hasHitCloth = false;
+      ball.lastCollisionFrame = -1;
     }
 
     // Expose functions and variables for animation loop and GUI
