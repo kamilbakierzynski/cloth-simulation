@@ -1,5 +1,5 @@
 // Main cloth simulation logic
-import { BufferGeometry, MeshBasicMaterial, Mesh, Scene, BufferAttribute, Color, Vector3 } from 'three';
+import { BufferGeometry, MeshBasicMaterial, Mesh, Scene, BufferAttribute } from 'three';
 import { Particle, satisfyConstraints } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
@@ -18,8 +18,8 @@ export class ClothSimulation {
   private windSimulation: WindSimulation;
   private ballSystem: BallSystem;
   private groundPlane: GroundPlane;
-  private positions: Float32Array;
-  private indices: number[];
+  private positions!: Float32Array;
+  private indices!: number[];
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -61,8 +61,10 @@ export class ClothSimulation {
     this.constraints = [];
     this.constraintLookup.clear();
     
+    // Structural constraints (horizontal and vertical)
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
+        // Horizontal constraints
         if (x < segmentsX - 1) {
           const isTopEdge = y === 0;
           const constraint = { 
@@ -71,13 +73,15 @@ export class ClothSimulation {
             restDistance: restDistanceX, 
             active: true,
             tension: 0,
-            reinforced: isTopEdge
+            reinforced: isTopEdge,
+            type: 'structural' as const
           };
           this.constraints.push(constraint);
-          // Create lookup key for horizontal constraints
           const key = `${y},${x}-${y},${x + 1}`;
           this.constraintLookup.set(key, constraint);
         }
+        
+        // Vertical constraints
         if (y < segmentsY - 1) {
           const isFromTopRow = y === 0;
           const constraint = { 
@@ -86,13 +90,76 @@ export class ClothSimulation {
             restDistance: restDistanceY, 
             active: true,
             tension: 0,
-            reinforced: isFromTopRow
+            reinforced: isFromTopRow,
+            type: 'structural' as const
           };
           this.constraints.push(constraint);
-          // Create lookup key for vertical constraints
           const key = `${y},${x}-${y + 1},${x}`;
           this.constraintLookup.set(key, constraint);
         }
+      }
+    }
+    
+    // Shear constraints (diagonal) for structural integrity
+    const diagonalDistance = Math.sqrt(restDistanceX * restDistanceX + restDistanceY * restDistanceY);
+    for (let y = 0; y < segmentsY - 1; y++) {
+      for (let x = 0; x < segmentsX - 1; x++) {
+        // Diagonal constraint (top-left to bottom-right)
+        const constraint1 = {
+          p1: this.particles[y][x],
+          p2: this.particles[y + 1][x + 1],
+          restDistance: diagonalDistance,
+          active: true,
+          tension: 0,
+          reinforced: false,
+          type: 'shear' as const
+        };
+        this.constraints.push(constraint1);
+        
+        // Diagonal constraint (top-right to bottom-left)
+        const constraint2 = {
+          p1: this.particles[y][x + 1],
+          p2: this.particles[y + 1][x],
+          restDistance: diagonalDistance,
+          active: true,
+          tension: 0,
+          reinforced: false,
+          type: 'shear' as const
+        };
+        this.constraints.push(constraint2);
+      }
+    }
+    
+    // Bending constraints (skip one particle for flexibility)
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX - 2; x++) {
+        // Horizontal bending constraints
+        const constraint = {
+          p1: this.particles[y][x],
+          p2: this.particles[y][x + 2],
+          restDistance: restDistanceX * 2,
+          active: true,
+          tension: 0,
+          reinforced: false,
+          type: 'bending' as const
+        };
+        this.constraints.push(constraint);
+      }
+    }
+    
+    for (let y = 0; y < segmentsY - 2; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        // Vertical bending constraints
+        const constraint = {
+          p1: this.particles[y][x],
+          p2: this.particles[y + 2][x],
+          restDistance: restDistanceY * 2,
+          active: true,
+          tension: 0,
+          reinforced: false,
+          type: 'bending' as const
+        };
+        this.constraints.push(constraint);
       }
     }
     
@@ -187,41 +254,6 @@ export class ClothSimulation {
     this.clothGeometry.computeVertexNormals();
   }
 
-  private getTensionColor(tension: number, isReinforced: boolean): Color {
-    if (!clothParams.showTensionColors) {
-      return isReinforced ? new Color(0.9, 0.9, 1.0) : new Color(0.8, 0.8, 0.8);
-    }
-    
-    // Calculate breaking tension threshold for this constraint
-    const breakingTension = isReinforced 
-      ? clothParams.breakingTension * clothParams.reinforcementStrength 
-      : clothParams.breakingTension;
-    
-    // Calculate tension as percentage of breaking tension
-    const tensionPercentage = tension / breakingTension;
-    
-    let color: Color;
-    if (tensionPercentage < 0.1) {
-      // Green: <10% of breaking tension (very safe)
-      color = new Color(0, 1, 0);
-    } else if (tensionPercentage < 0.3) {
-      // Yellow: 10-30% of breaking tension (moderate tension)
-      color = new Color(1, 1, 0);
-    } else {
-      // Red: 30%+ of breaking tension (high tension)
-      color = new Color(1, 0, 0);
-    }
-    
-    if (isReinforced) {
-      color.multiplyScalar(1.2);
-      color.r = Math.min(color.r, 1);
-      color.g = Math.min(color.g, 1);
-      color.b = Math.min(color.b, 1);
-    }
-    
-    return color;
-  }
-
   cutAtPosition(screenX: number, screenY: number, camera: any): void {
     const cutDistance = 0.01;
     
@@ -253,7 +285,7 @@ export class ClothSimulation {
     }
   }
 
-  createBallAtPosition(position: Vector3, velocity?: Vector3): Ball {
+  createBallAtPosition(position: any, velocity?: any): Ball {
     return this.ballSystem.createBall(position, velocity);
   }
 
@@ -280,20 +312,5 @@ export class ClothSimulation {
 
   getConstraints(): Constraint[] {
     return this.constraints;
-  }
-
-  private isConstraintActive(y1: number, x1: number, y2: number, x2: number): boolean {
-    for (const constraint of this.constraints) {
-      if (!constraint.active) continue;
-      
-      const p1 = this.particles[y1][x1];
-      const p2 = this.particles[y2][x2];
-      
-      if ((constraint.p1 === p1 && constraint.p2 === p2) ||
-          (constraint.p1 === p2 && constraint.p2 === p1)) {
-        return true;
-      }
-    }
-    return false;
   }
 }

@@ -20,8 +20,8 @@ export class Particle implements IParticle {
     if (!this.pinned) {
       // Apply force directly - force should already be scaled for the time step
       this.position.add(force);
-      // Add momentum to previous position for more realistic physics
-      this.previous.sub(force.clone().multiplyScalar(0.1));
+      // Reduced momentum transfer for more cloth-like behavior
+      this.previous.sub(force.clone().multiplyScalar(0.05));
     }
   }
 
@@ -87,9 +87,26 @@ export function satisfyConstraints(constraints: Constraint[]): void {
       }
     }
     
+    // Apply different stiffness based on constraint type
+    let stiffness = physicsConfig.constraintCorrectionFactor;
+    if ('type' in constraint) {
+      switch (constraint.type) {
+        case 'shear':
+          stiffness *= physicsConfig.shearStiffness;
+          break;
+        case 'bending':
+          stiffness *= physicsConfig.bendingStiffness;
+          break;
+        case 'structural':
+        default:
+          // Use full stiffness for structural constraints
+          break;
+      }
+    }
+    
     // Apply constraint correction
     const correction = diff.multiplyScalar(
-      physicsConfig.constraintCorrectionFactor * (1 - restDistance / currentDist)
+      stiffness * (1 - restDistance / currentDist)
     );
     if (!p1.pinned) p1.position.add(correction);
     if (!p2.pinned) p2.position.sub(correction);
