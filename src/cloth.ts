@@ -1,5 +1,5 @@
 // Main cloth simulation logic
-import { BufferGeometry, LineBasicMaterial, LineSegments, Scene, BufferAttribute, Color, Vector3 } from 'three';
+import { BufferGeometry, MeshBasicMaterial, Mesh, Scene, BufferAttribute, Color, Vector3 } from 'three';
 import { Particle, satisfyConstraints } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
@@ -10,13 +10,16 @@ import type { Constraint, Ball } from './types';
 export class ClothSimulation {
   private particles: Particle[][] = [];
   private constraints: Constraint[] = [];
+  private constraintLookup: Map<string, Constraint> = new Map();
   private clothGeometry: BufferGeometry;
-  private clothMaterial: LineBasicMaterial;
-  private clothMesh: LineSegments;
+  private clothMaterial: MeshBasicMaterial;
+  private clothMesh: Mesh;
   private scene: Scene;
   private windSimulation: WindSimulation;
   private ballSystem: BallSystem;
   private groundPlane: GroundPlane;
+  private positions: Float32Array;
+  private indices: number[];
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -25,8 +28,8 @@ export class ClothSimulation {
     this.groundPlane = new GroundPlane(scene);
     
     this.clothGeometry = new BufferGeometry();
-    this.clothMaterial = new LineBasicMaterial({ vertexColors: true });
-    this.clothMesh = new LineSegments(this.clothGeometry, this.clothMaterial);
+    this.clothMaterial = new MeshBasicMaterial({ color: 0xff0000, side: 2 }); // Red color, double-sided
+    this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
     
     this.createCloth();
   }
@@ -54,34 +57,50 @@ export class ClothSimulation {
       this.particles[0][x].pinned = true;
     }
 
-    // Create constraints
+    // Create constraints and build lookup map
     this.constraints = [];
+    this.constraintLookup.clear();
+    
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         if (x < segmentsX - 1) {
           const isTopEdge = y === 0;
-          this.constraints.push({ 
+          const constraint = { 
             p1: this.particles[y][x], 
             p2: this.particles[y][x + 1], 
             restDistance: restDistanceX, 
             active: true,
             tension: 0,
             reinforced: isTopEdge
-          });
+          };
+          this.constraints.push(constraint);
+          // Create lookup key for horizontal constraints
+          const key = `${y},${x}-${y},${x + 1}`;
+          this.constraintLookup.set(key, constraint);
         }
         if (y < segmentsY - 1) {
           const isFromTopRow = y === 0;
-          this.constraints.push({ 
+          const constraint = { 
             p1: this.particles[y][x], 
             p2: this.particles[y + 1][x], 
             restDistance: restDistanceY, 
             active: true,
             tension: 0,
             reinforced: isFromTopRow
-          });
+          };
+          this.constraints.push(constraint);
+          // Create lookup key for vertical constraints
+          const key = `${y},${x}-${y + 1},${x}`;
+          this.constraintLookup.set(key, constraint);
         }
       }
     }
+    
+    // Pre-allocate buffers for geometry updates
+    const maxVertices = segmentsX * segmentsY;
+    const maxTriangles = (segmentsX - 1) * (segmentsY - 1) * 2;
+    this.positions = new Float32Array(maxVertices * 3);
+    this.indices = new Array(maxTriangles * 3);
 
     this.scene.add(this.clothMesh);
     this.groundPlane.create();
@@ -118,31 +137,54 @@ export class ClothSimulation {
   }
 
   private updateGeometry(): void {
-    const linePositions: number[] = [];
-    const lineColors: number[] = [];
+    const { segmentsX, segmentsY } = clothParams;
     
-    for (const constraint of this.constraints) {
-      if (!constraint.active) continue;
-      
-      const color = this.getTensionColor(constraint.tension, constraint.reinforced);
-      
-      // Add line segment positions
-      linePositions.push(
-        constraint.p1.position.x, constraint.p1.position.y, constraint.p1.position.z,
-        constraint.p2.position.x, constraint.p2.position.y, constraint.p2.position.z
-      );
-      
-      // Add colors for both vertices
-      lineColors.push(
-        color.r, color.g, color.b,
-        color.r, color.g, color.b
-      );
+    // Update vertex positions in pre-allocated buffer
+    let posIndex = 0;
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        const particle = this.particles[y][x];
+        this.positions[posIndex++] = particle.position.x;
+        this.positions[posIndex++] = particle.position.y;
+        this.positions[posIndex++] = particle.position.z;
+      }
     }
     
-    // Update geometry
-    this.clothGeometry.setAttribute('position', new BufferAttribute(new Float32Array(linePositions), 3));
-    this.clothGeometry.setAttribute('color', new BufferAttribute(new Float32Array(lineColors), 3));
-    this.clothGeometry.setIndex(null);
+    // Create triangular faces using fast constraint lookup
+    let indexCount = 0;
+    for (let y = 0; y < segmentsY - 1; y++) {
+      for (let x = 0; x < segmentsX - 1; x++) {
+        const topLeft = y * segmentsX + x;
+        const topRight = y * segmentsX + (x + 1);
+        const bottomLeft = (y + 1) * segmentsX + x;
+        const bottomRight = (y + 1) * segmentsX + (x + 1);
+        
+        // Use fast lookup for constraint checks
+        const horizontalTop = this.constraintLookup.get(`${y},${x}-${y},${x + 1}`)?.active || false;
+        const horizontalBottom = this.constraintLookup.get(`${y + 1},${x}-${y + 1},${x + 1}`)?.active || false;
+        const verticalLeft = this.constraintLookup.get(`${y},${x}-${y + 1},${x}`)?.active || false;
+        const verticalRight = this.constraintLookup.get(`${y},${x + 1}-${y + 1},${x + 1}`)?.active || false;
+        
+        // First triangle (top-left, bottom-left, top-right)
+        if (horizontalTop && verticalLeft) {
+          this.indices[indexCount++] = topLeft;
+          this.indices[indexCount++] = bottomLeft;
+          this.indices[indexCount++] = topRight;
+        }
+        
+        // Second triangle (top-right, bottom-left, bottom-right)
+        if (horizontalBottom && verticalRight) {
+          this.indices[indexCount++] = topRight;
+          this.indices[indexCount++] = bottomLeft;
+          this.indices[indexCount++] = bottomRight;
+        }
+      }
+    }
+    
+    // Update geometry with exact index count
+    this.clothGeometry.setAttribute('position', new BufferAttribute(this.positions, 3));
+    this.clothGeometry.setIndex(this.indices.slice(0, indexCount));
+    this.clothGeometry.computeVertexNormals();
   }
 
   private getTensionColor(tension: number, isReinforced: boolean): Color {
@@ -228,7 +270,7 @@ export class ClothSimulation {
     this.createCloth();
   }
 
-  getMesh(): LineSegments {
+  getMesh(): Mesh {
     return this.clothMesh;
   }
 
@@ -238,5 +280,20 @@ export class ClothSimulation {
 
   getConstraints(): Constraint[] {
     return this.constraints;
+  }
+
+  private isConstraintActive(y1: number, x1: number, y2: number, x2: number): boolean {
+    for (const constraint of this.constraints) {
+      if (!constraint.active) continue;
+      
+      const p1 = this.particles[y1][x1];
+      const p2 = this.particles[y2][x2];
+      
+      if ((constraint.p1 === p1 && constraint.p2 === p2) ||
+          (constraint.p1 === p2 && constraint.p2 === p1)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
