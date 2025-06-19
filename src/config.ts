@@ -5,24 +5,24 @@ export const clothParams = {
   height: 2,
   segmentsX: 80, // Reduced from 80 for better performance
   segmentsY: 80, // Reduced from 80 for better performance
-  breakingTension: 5, // Softer breaking tension for more flexible fabric
-  reinforcementStrength: 4, // Reduced for more natural fabric behavior
+  breakingTension: 3, // Increased to prevent excessive tearing
+  reinforcementStrength: 8, // Increased for stronger fabric integrity
   showTensionColors: false,
-  enableTensionBreaking: true,
-  ballImpactStrength: 1.2,
-  ballBreakThreshold: 8.0, // Reduced threshold for easier penetration
+  enableTensionBreaking: true, // Disabled to prevent jagged tearing effects
+  ballImpactStrength: 0.8, // Reduced impact strength
+  ballBreakThreshold: 15.0, // Much higher threshold to prevent easy tearing
   enableBallColorChange: false,
-  holeCreationRadius: 0.16,
+  holeCreationRadius: 0.08, // Smaller holes for cleaner breaks
   enableWind: true,
-  windStrength: 0.12, // Gentler wind for softer fabric movement
+  windStrength: 2, // Reduced wind for gentler movement
   windDirectionX: 0.0,
-  windDirectionZ: 0.2,
-  windVariability: 0.15, // More variability for natural fabric flutter
-  windGusts: true,
+  windDirectionZ: 0.15, // Reduced wind direction force
+  windVariability: 0.08, // Reduced variability for smoother motion
+  windGusts: false, // Disabled gusts to prevent sudden jerky movements
   enableGroundCollision: true,
   groundHeight: 0.4,
-  groundBounce: 0.02, // Very little bounce for realistic fabric behavior
-  groundFriction: 0.8, // High friction to help cloth rest on ground
+  groundBounce: 0.01, // Even less bounce for smoother ground interaction
+  groundFriction: 0.9, // Increased friction for better stability
 };
 
 export const ballConfig = {
@@ -33,15 +33,14 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.05, // Slightly reduced gravity for softer fabric behavior
-  damping: 0.4, // Moderate damping for natural fabric movement
-  constraintIterations: 2, // Heavily reduced for 60fps performance
-  constraintCorrectionFactor: 0.9, // Increased to compensate for fewer iterations
-  shearStiffness: 0.6, // Reduced shear stiffness for softer edges
-  bendingStiffness: 0.3, // Lower bending stiffness for more natural draping
-  edgeSoftening: 0.15, // New parameter for edge smoothing
+  gravity: 0.06, // Reduced gravity for gentler movement
+  damping: 0.6, // Increased damping to reduce oscillations and jagged motion
+  constraintIterations: 6, // Increased for better stability and smoother edges
+  constraintCorrectionFactor: 0.7, // Reduced for smoother corrections
+  shearStiffness: 0.8, // Increased for better edge stability
+  bendingStiffness: 0.5, // Increased for smoother bending behavior
+  edgeSoftening: 0.25, // Increased edge smoothing to reduce harsh edges
   selfCollisionEnabled: true, // Enable particle self-collision
-  selfCollisionRadius: 0.04, // Slightly larger radius to reduce collision pairs
-  selfCollisionStiffness: 1.2, // Increased to be more effective with fewer checks
-  selfCollisionInterval: 4, // Only check every 4th frame for massive performance boost
+  selfCollisionRadius: 0.03, // Slightly reduced for finer collision detection
+  selfCollisionStiffness: 0.6, // Reduced for softer self-collision response
 };

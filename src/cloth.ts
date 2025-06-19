@@ -191,13 +191,6 @@ export class ClothSimulation {
     this.indices = new Array(maxTriangles * 3);
     this.colors = new Float32Array(maxVertices * 3);
     
-    // Create BufferAttributes once and reuse them
-    const positionAttribute = new BufferAttribute(this.positions, 3);
-    const colorAttribute = new BufferAttribute(this.colors, 3);
-    
-    this.clothGeometry.setAttribute('position', positionAttribute);
-    this.clothGeometry.setAttribute('color', colorAttribute);
-    
     // Initialize vertex colors - red for most of the cloth, white stripe, then pink at bottom
     const stripeHeight = Math.floor(segmentsY * 0.15); // 15% of cloth height for pink bottom
     const whiteStripeHeight = Math.floor(segmentsY * 0.05); // 5% for white stripe
