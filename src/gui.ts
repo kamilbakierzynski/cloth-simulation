@@ -1,7 +1,7 @@
 // GUI setup and controls
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clothParams } from './config';
+import { clothParams, ballConfig } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 
@@ -153,6 +153,10 @@ export class GUIManager {
         this.interactionHandler.setBallMode(value);
         this.updateCameraControls();
       });
+    
+    interactionFolder
+      .add(ballConfig, 'ballSpeed', 0.1, 2.0, 0.1)
+      .name('Ball Speed');
     
     interactionFolder
       .add({ clearBalls: () => this.clothSimulation.clearBalls() }, 'clearBalls')
