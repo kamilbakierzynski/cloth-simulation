@@ -1,5 +1,12 @@
 // Main cloth simulation logic
-import { BufferGeometry, MeshBasicMaterial, Mesh, Scene, BufferAttribute } from 'three';
+import { 
+  BufferGeometry, 
+  MeshPhongMaterial, 
+  Mesh, 
+  Scene, 
+  BufferAttribute,
+  Color
+} from 'three';
 import { Particle, satisfyConstraints } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
@@ -12,7 +19,7 @@ export class ClothSimulation {
   private constraints: Constraint[] = [];
   private constraintLookup: Map<string, Constraint> = new Map();
   private clothGeometry: BufferGeometry;
-  private clothMaterial: MeshBasicMaterial;
+  private clothMaterial: MeshPhongMaterial;
   private clothMesh: Mesh;
   private scene: Scene;
   private windSimulation: WindSimulation;
@@ -28,8 +35,20 @@ export class ClothSimulation {
     this.groundPlane = new GroundPlane(scene);
     
     this.clothGeometry = new BufferGeometry();
-    this.clothMaterial = new MeshBasicMaterial({ color: 0xff0000, side: 2 }); // Red color, double-sided
+    this.clothMaterial = new MeshPhongMaterial({ 
+      color: new Color(0.9, 0.2, 0.2), // Rich red color for dramatic lighting
+      side: 2, // Double-sided
+      transparent: true,
+      opacity: 0.95,
+      shininess: 60, // Add some shininess for light reflections
+      specular: new Color(0.8, 0.8, 0.8), // White specular highlights
+      flatShading: false // Enable smooth shading for softer edges
+    });
     this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
+    
+    // Enable shadows for more realistic lighting
+    this.clothMesh.castShadow = true;
+    this.clothMesh.receiveShadow = true;
     
     this.createCloth();
   }

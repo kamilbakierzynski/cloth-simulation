@@ -3,10 +3,10 @@ export const CANVAS_ID = 'scene';
 export const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 100, // slightly reduced for better performance with more constraints
-  segmentsY: 100,
-  breakingTension: 4, // increased for stronger cloth
-  reinforcementStrength: 6,
+  segmentsX: 80, // Optimal balance between detail and performance
+  segmentsY: 80,
+  breakingTension: 6, // Softer breaking tension for more flexible fabric
+  reinforcementStrength: 4, // Reduced for more natural fabric behavior
   showTensionColors: false,
   enableTensionBreaking: true,
   ballImpactStrength: 1.2,
@@ -14,15 +14,15 @@ export const clothParams = {
   enableBallColorChange: false,
   holeCreationRadius: 0.16,
   enableWind: true,
-  windStrength: 0.15, // slightly reduced wind for more control
+  windStrength: 0.12, // Gentler wind for softer fabric movement
   windDirectionX: 0.0,
   windDirectionZ: 0.2,
-  windVariability: 0.1,
+  windVariability: 0.15, // More variability for natural fabric flutter
   windGusts: true,
   enableGroundCollision: true,
   groundHeight: 0.4,
-  groundBounce: 0.1,
-  groundFriction: 0.4,
+  groundBounce: 0.05, // Less bounce for fabric-like behavior
+  groundFriction: 0.6, // More friction for realistic fabric draping
 };
 
 export const ballConfig = {
@@ -33,10 +33,11 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.06, // per second - reduced from 0.08 for gentler motion
-  damping: 0.3, // per second - reduced damping for more cloth-like behavior
-  constraintIterations: 8, // increased iterations for better constraint satisfaction
-  constraintCorrectionFactor: 0.9, // higher correction factor for stiffer cloth
-  shearStiffness: 0.7, // stiffness for diagonal constraints
-  bendingStiffness: 0.4, // stiffness for bending resistance
+  gravity: 0.05, // Slightly reduced gravity for softer fabric behavior
+  damping: 0.4, // Moderate damping for natural fabric movement
+  constraintIterations: 6, // Balanced iterations for stability and softness
+  constraintCorrectionFactor: 0.85, // Slightly softer correction for fabric-like flexibility
+  shearStiffness: 0.6, // Reduced shear stiffness for softer edges
+  bendingStiffness: 0.3, // Lower bending stiffness for more natural draping
+  edgeSoftening: 0.15, // New parameter for edge smoothing
 };
