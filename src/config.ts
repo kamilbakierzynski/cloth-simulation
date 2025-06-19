@@ -5,7 +5,7 @@ export const clothParams = {
   height: 2,
   segmentsX: 50,
   segmentsY: 50,
-  breakingTension: 0.7,
+  breakingTension: 4, // increased from 0.7 for stronger cloth
   reinforcementStrength: 6,
   showTensionColors: false,
   enableTensionBreaking: true,
@@ -29,12 +29,12 @@ export const ballConfig = {
   maxBalls: 10,
   defaultRadius: 0.08,
   frameCooldown: 5,
-  ballSpeed: 0.4,
+  ballSpeed: 0.3,
 };
 
 export const physicsConfig = {
-  gravity: 0.0005,
-  damping: 0.995,
+  gravity: 0.06, // per second - reduced from 0.08 for gentler motion
+  damping: 0.3, // per second - increased damping for smoother movement
   constraintIterations: 5,
   constraintCorrectionFactor: 0.8,
 };

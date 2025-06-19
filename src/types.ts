@@ -25,8 +25,8 @@ export interface Particle {
   original: Vector3;
   mass: number;
   pinned: boolean;
-  addForce(force: Vector3): void;
-  integrate(): void;
+  addForce(force: Vector3, deltaTime?: number): void;
+  integrate(deltaTime?: number): void;
 }
 
 export type WindPhase = 'calm' | 'gentle' | 'building' | 'gust' | 'dying';

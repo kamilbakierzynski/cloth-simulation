@@ -85,7 +85,7 @@ export class WindSimulation {
     this.currentWindMultiplier = Math.max(0, Math.min(this.currentWindMultiplier, 1.5));
   }
 
-  applyForce(particle: Particle): void {
+  applyForce(particle: Particle, deltaTime: number = 0.016): void {
     if (particle.pinned) return;
     
     // Base wind direction (normalized)
@@ -109,7 +109,7 @@ export class WindSimulation {
       windForce.y += clothParams.windStrength * this.currentWindMultiplier * 0.0005;
     }
     
-    // Apply the wind force
-    particle.addForce(windForce);
+    // Apply the wind force with delta time
+    particle.addForce(windForce, deltaTime);
   }
 }
