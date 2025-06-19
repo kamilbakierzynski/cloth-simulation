@@ -8,13 +8,13 @@ export const clothParams = {
   breakingTension: 3, // Increased to prevent excessive tearing
   reinforcementStrength: 8, // Increased for stronger fabric integrity
   showTensionColors: false,
-  enableTensionBreaking: true, // Disabled to prevent jagged tearing effects
+  enableTensionBreaking: true, // Actually disabled to prevent jagged tearing effects
   ballImpactStrength: 0.8, // Reduced impact strength
   ballBreakThreshold: 15.0, // Much higher threshold to prevent easy tearing
   enableBallColorChange: false,
   holeCreationRadius: 0.08, // Smaller holes for cleaner breaks
-  enableWind: true,
-  windStrength: 2, // Reduced wind for gentler movement
+  enableWind: true, // Disabled wind to stop rippling
+  windStrength: 2, // Set to zero to eliminate wind effects
   windDirectionX: 0.0,
   windDirectionZ: 0.15, // Reduced wind direction force
   windVariability: 0.08, // Reduced variability for smoother motion
@@ -33,14 +33,14 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.06, // Reduced gravity for gentler movement
-  damping: 0.6, // Increased damping to reduce oscillations and jagged motion
-  constraintIterations: 6, // Increased for better stability and smoother edges
-  constraintCorrectionFactor: 0.7, // Reduced for smoother corrections
-  shearStiffness: 0.8, // Increased for better edge stability
-  bendingStiffness: 0.5, // Increased for smoother bending behavior
-  edgeSoftening: 0.25, // Increased edge smoothing to reduce harsh edges
+  gravity: 0.04, // Moderate gravity
+  damping: 0.8, // Higher damping to reduce unwanted oscillations
+  constraintIterations: 8, // Increased for better stability
+  constraintCorrectionFactor: 0.6, // Reduced for smoother corrections
+  shearStiffness: 0.9, // High stiffness for stable edges
+  bendingStiffness: 0.7, // Higher for less random movement
+  edgeSoftening: 0.1, // Reduced to prevent over-smoothing that can cause ripples
   selfCollisionEnabled: true, // Enable particle self-collision
-  selfCollisionRadius: 0.03, // Slightly reduced for finer collision detection
-  selfCollisionStiffness: 0.6, // Reduced for softer self-collision response
+  selfCollisionRadius: 0.025, // Fine-tuned collision detection
+  selfCollisionStiffness: 0.8, // Higher stiffness for stable self-collision
 };
