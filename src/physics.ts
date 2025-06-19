@@ -16,23 +16,31 @@ export class Particle implements IParticle {
     this.original = this.position.clone();
   }
 
-  addForce(force: Vector3): void {
+  addForce(force: Vector3, deltaTime: number = 0.016): void {
     if (!this.pinned) {
-      this.position.add(force);
+      // Scale force for gentle, natural responsiveness
+      const scaledForce = force.clone().multiplyScalar(deltaTime * 100); // Reduced from 150 to 100
+      this.position.add(scaledForce);
       // Add momentum to previous position for more realistic physics
-      this.previous.sub(force.clone().multiplyScalar(0.1));
+      this.previous.sub(scaledForce.clone().multiplyScalar(0.1));
     }
   }
 
-  integrate(): void {
+  integrate(deltaTime: number = 0.016): void {
     if (this.pinned) return;
     
     const temp = this.position.clone();
-    // Verlet integration with damping
+    
+    // Frame-rate independent damping using exponential decay
+    const dampingFactor = Math.exp(-physicsConfig.damping * deltaTime);
+    
+    // Verlet integration with frame-rate independent damping
     this.position.add(
-      this.position.clone().sub(this.previous).multiplyScalar(physicsConfig.damping)
+      this.position.clone().sub(this.previous).multiplyScalar(dampingFactor)
     );
-    this.position.y -= physicsConfig.gravity;
+    
+    // Frame-rate independent gravity - gentle for natural cloth motion
+    this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200; // Reduced from 400x to 200x
     this.previous.copy(temp);
     
     // Ground collision

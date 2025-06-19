@@ -49,23 +49,23 @@ export class BallSystem {
     this.balls.length = 0;
   }
 
-  update(particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[]): void {
+  update(particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[], deltaTime: number = 0.016): void {
     this.currentFrame++;
     
     for (const ball of this.balls) {
-      this.updateBall(ball, particles, segmentsX, segmentsY, constraints);
+      this.updateBall(ball, particles, segmentsX, segmentsY, constraints, deltaTime);
     }
   }
 
-  private updateBall(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[]): void {
+  private updateBall(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[], deltaTime: number = 0.016): void {
     // Store previous position for swept collision detection
     const prevPosition = ball.position.clone();
     
-    // Apply gravity
-    ball.velocity.y -= 0.001;
+    // Apply gravity - gentle for natural ball motion
+    ball.velocity.y -= 0.2 * deltaTime;
     
-    // Update position
-    ball.position.add(ball.velocity);
+    // Update position - smooth and natural movement
+    ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime * 100)); // Reduced from 150 to 100
     ball.mesh.position.copy(ball.position);
     
     // Ground collision (simple)
@@ -75,13 +75,13 @@ export class BallSystem {
     }
     
     // Advanced collision detection with cloth particles
-    this.handleClothCollision(ball, prevPosition, particles, segmentsX, segmentsY, constraints);
+    this.handleClothCollision(ball, prevPosition, particles, segmentsX, segmentsY, constraints, deltaTime);
     
     // Update mesh position after all collision handling
     ball.mesh.position.copy(ball.position);
   }
 
-  private handleClothCollision(ball: Ball, prevPosition: Vector3, particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[]): void {
+  private handleClothCollision(ball: Ball, prevPosition: Vector3, particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[], deltaTime: number): void {
     let hasCollided = false;
     const ballMovement = ball.position.clone().sub(prevPosition);
     const movementLength = ballMovement.length();
@@ -130,18 +130,18 @@ export class BallSystem {
       
       // Process the closest collision
       if (closestCollisionParticle && closestCollisionData) {
-        this.processCollision(ball, closestCollisionParticle, closestCollisionData, canCreateHole, constraints);
+        this.processCollision(ball, closestCollisionParticle, closestCollisionData, canCreateHole, constraints, deltaTime);
         hasCollided = true;
       }
       
       // Fallback: Simple distance-based collision
       if (!hasCollided) {
-        this.handleFallbackCollision(ball, particles, segmentsX, segmentsY);
+        this.handleFallbackCollision(ball, particles, segmentsX, segmentsY, deltaTime);
       }
     }
   }
 
-  private processCollision(ball: Ball, particle: Particle, collisionData: any, canCreateHole: boolean, constraints: Constraint[]): void {
+  private processCollision(ball: Ball, particle: Particle, collisionData: any, canCreateHole: boolean, constraints: Constraint[], deltaTime: number): void {
     const { t, x, y, ballMovement, prevPosition } = collisionData;
     
     // Calculate exact collision point
@@ -154,16 +154,16 @@ export class BallSystem {
     if (!particle.pinned) {
       // Apply strong impulse to move the cloth, not the ball
       const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 1.5);
-      particle.addForce(impulse);
+      particle.addForce(impulse, deltaTime);
       
       // Apply force to surrounding particles for more realistic cloth deformation
-      this.applyRadialForce(collisionPoint, ball.velocity, constraints);
+      this.applyRadialForce(collisionPoint, ball.velocity, constraints, deltaTime);
       
       // Enhanced constraint breaking
       if (canCreateHole && impactForce > clothParams.ballBreakThreshold) {
         ball.hasHitCloth = true;
         ball.lastCollisionFrame = this.currentFrame;
-        this.breakConstraints(collisionPoint, constraints);
+        this.breakConstraints(collisionPoint, constraints, deltaTime);
         
         // Ball continues through with minimal slowdown
         ball.velocity.multiplyScalar(0.9); // Minimal resistance when breaking through
@@ -190,7 +190,7 @@ export class BallSystem {
     }
   }
 
-  private handleFallbackCollision(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number): void {
+  private handleFallbackCollision(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number, deltaTime: number): void {
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         const particle = particles[y][x];
@@ -206,11 +206,11 @@ export class BallSystem {
           if (!particle.pinned) {
             // Apply stronger force to cloth particle to push it away
             const pushForce = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.8);
-            particle.addForce(pushForce);
+            particle.addForce(pushForce, deltaTime);
             
             // Additional displacement force based on collision normal
             const displacementForce = collisionNormal.clone().multiplyScalar(-0.05);
-            particle.addForce(displacementForce);
+            particle.addForce(displacementForce, deltaTime);
           }
           
           // Minimal ball velocity change - cloth should move, not ball
@@ -233,7 +233,7 @@ export class BallSystem {
     }
   }
 
-  private breakConstraints(collisionPoint: Vector3, constraints: Constraint[]): void {
+  private breakConstraints(collisionPoint: Vector3, constraints: Constraint[], deltaTime: number): void {
     const breakRadius = clothParams.holeCreationRadius;
     const brokenConstraints = [];
     
@@ -264,7 +264,7 @@ export class BallSystem {
           (Math.random() - 0.5) * 0.12,
           (Math.random() - 0.5) * 0.12
         );
-        constraint.p1.addForce(randomForce1);
+        constraint.p1.addForce(randomForce1, deltaTime);
       }
       
       if (!constraint.p2.pinned) {
@@ -273,12 +273,12 @@ export class BallSystem {
           (Math.random() - 0.5) * 0.12,
           (Math.random() - 0.5) * 0.12
         );
-        constraint.p2.addForce(randomForce2);
+        constraint.p2.addForce(randomForce2, deltaTime);
       }
     }
   }
 
-  private applyRadialForce(collisionPoint: Vector3, ballVelocity: Vector3, constraints: Constraint[]): void {
+  private applyRadialForce(collisionPoint: Vector3, ballVelocity: Vector3, constraints: Constraint[], deltaTime: number): void {
     const forceRadius = 0.12; // Radius to apply force to surrounding particles
     const maxForce = clothParams.ballImpactStrength * 0.8;
     
@@ -293,14 +293,14 @@ export class BallSystem {
       if (p1Distance < forceRadius && !constraint.p1.pinned) {
         const falloff = 1 - (p1Distance / forceRadius);
         const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
-        constraint.p1.addForce(force);
+        constraint.p1.addForce(force, deltaTime);
       }
       
       // Apply force to particle 2 if within radius
       if (p2Distance < forceRadius && !constraint.p2.pinned) {
         const falloff = 1 - (p2Distance / forceRadius);
         const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
-        constraint.p2.addForce(force);
+        constraint.p2.addForce(force, deltaTime);
       }
     }
   }

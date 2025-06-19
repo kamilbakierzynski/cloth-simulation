@@ -99,9 +99,9 @@ export class ClothSimulation {
       for (let x = 0; x < clothParams.segmentsX; x++) {
         // Apply wind forces before integration
         if (clothParams.enableWind) {
-          this.windSimulation.applyForce(this.particles[y][x]);
+          this.windSimulation.applyForce(this.particles[y][x], deltaTime);
         }
-        this.particles[y][x].integrate();
+        this.particles[y][x].integrate(deltaTime);
       }
     }
     
@@ -111,7 +111,7 @@ export class ClothSimulation {
     }
     
     // Update balls
-    this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints);
+    this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints, deltaTime);
     
     // Update visual representation
     this.updateGeometry();
@@ -150,13 +150,21 @@ export class ClothSimulation {
       return isReinforced ? new Color(0.9, 0.9, 1.0) : new Color(0.8, 0.8, 0.8);
     }
     
-    const normalizedTension = Math.min(tension, 0.5) / 0.5;
+    // Normalize tension to 0-1 range, but require higher tension for red
+    const normalizedTension = Math.min(tension, 1.0) / 1.0; // increased from 0.5 to 1.0
     
     let color: Color;
-    if (normalizedTension < 0.5) {
-      color = new Color(normalizedTension * 2, 1, 0);
+    if (normalizedTension < 0.3) {
+      // Green to yellow (low tension)
+      color = new Color(normalizedTension * 3.33, 1, 0);
+    } else if (normalizedTension < 0.7) {
+      // Yellow to orange (medium tension)
+      const t = (normalizedTension - 0.3) / 0.4;
+      color = new Color(1, 1 - t * 0.5, 0);
     } else {
-      color = new Color(1, 2 - normalizedTension * 2, 0);
+      // Orange to red (high tension)
+      const t = (normalizedTension - 0.7) / 0.3;
+      color = new Color(1, 0.5 - t * 0.5, 0);
     }
     
     if (isReinforced) {
