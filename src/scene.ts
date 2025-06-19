@@ -6,10 +6,13 @@ import {
   LineBasicMaterial,
   LineSegments,
   LoadingManager,
+  Mesh,
+  MeshBasicMaterial,
   PCFSoftShadowMap,
   PerspectiveCamera,
   Raycaster,
   Scene,
+  SphereGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -49,6 +52,11 @@ let isMouseDown = false;
 let mouse = { x: 0, y: 0 };
 let raycaster: Raycaster;
 
+// Ball interaction mode
+let ballMode = false;
+let heldBall: any = null; // Ball being held by cursor
+let holdOffset = new Vector3(); // Offset from mouse to ball center
+
 // Global function for cutting cloth
 function cutClothAtMouse() {
   if ((window as any).cutClothAtMouseInternal) {
@@ -56,8 +64,37 @@ function cutClothAtMouse() {
   }
 }
 
+// Global function for creating balls
+function createBallAtMouse() {
+  if ((window as any).createBallAtMouseInternal) {
+    (window as any).createBallAtMouseInternal();
+  }
+}
+
+// Global function for updating held ball position
+function updateHeldBallPosition() {
+  if ((window as any).updateHeldBallPositionInternal) {
+    (window as any).updateHeldBallPositionInternal();
+  }
+}
+
+// Global function for releasing held ball
+function releaseHeldBall() {
+  if ((window as any).releaseHeldBallInternal) {
+    (window as any).releaseHeldBallInternal();
+  }
+}
+
+// Global function for releasing held ball (alternative name for GUI)
+function releaseHeldBallGlobal() {
+  releaseHeldBall();
+}
+
 init();
 animate();
+
+// Expose global ball release function
+(window as any).releaseHeldBallGlobal = releaseHeldBallGlobal;
 
 function init() {
   // ===== 🖼️ CANVAS, RENDERER, & SCENE =====
@@ -93,15 +130,17 @@ function init() {
   // ===== 🎥 CAMERA =====
   {
     camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
-    camera.position.set(0, 2, 1);
+    camera.position.set(1.5, 2, 2);
+    camera.lookAt(0, 8, 0)
   }
 
   // ===== 🕹️ CONTROLS =====
   {
     cameraControls = new OrbitControls(camera, canvas);
-    cameraControls.target.set(0, 2, -1); // Center on cloth position (y=3.0 is top, so center around y=2.0)
+    cameraControls.target.set(0.5, 2, 0); // Center on cloth center
     cameraControls.enableDamping = true;
     cameraControls.autoRotate = false;
+    cameraControls.enabled = false; // Default to disabled
     cameraControls.update();
 
     // Full screen
@@ -119,27 +158,59 @@ function init() {
       
       if (scissorsMode && isMouseDown) {
         cutClothAtMouse();
+      } else if (ballMode && heldBall) {
+        // Move held ball to follow cursor
+        updateHeldBallPosition();
       }
     });
 
     canvas.addEventListener('mousedown', (event) => {
-      if (event.button === 0 && scissorsMode) { // Left mouse button
-        isMouseDown = true;
-        cameraControls.enabled = false; // Disable orbit controls while cutting
-        cutClothAtMouse();
+      if (event.button === 0) { // Left mouse button
+        if (scissorsMode) {
+          isMouseDown = true;
+          if (cameraControls.enabled) {
+            cameraControls.enabled = false; // Disable orbit controls while cutting
+          }
+          cutClothAtMouse();
+        } else if (ballMode) {
+          if (heldBall) {
+            // Release the held ball
+            releaseHeldBall();
+          } else {
+            // Create and hold a new ball
+            if (cameraControls.enabled) {
+              cameraControls.enabled = false; // Disable orbit controls while holding ball
+            }
+            createBallAtMouse();
+          }
+        }
       }
     });
 
     canvas.addEventListener('mouseup', (event) => {
       if (event.button === 0) { // Left mouse button
         isMouseDown = false;
-        cameraControls.enabled = true; // Re-enable orbit controls
+        // Only re-enable controls if not holding a ball and controls were enabled in GUI
+        if (!heldBall && !scissorsMode) {
+          // Check if controls should be enabled (based on GUI setting)
+          const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
+          if (enableControls && enableControls.getValue()) {
+            cameraControls.enabled = true;
+          }
+        }
       }
     });
 
     canvas.addEventListener('mouseleave', () => {
       isMouseDown = false;
-      cameraControls.enabled = true; // Re-enable orbit controls
+      // Only re-enable controls if not holding a ball and controls were enabled in GUI
+      if (!heldBall && !scissorsMode) {
+        // Check if controls should be enabled (based on GUI setting)
+        const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
+        if (enableControls && enableControls.getValue()) {
+          cameraControls.enabled = true;
+        }
+      }
     });
   }
 
@@ -160,6 +231,7 @@ function init() {
     gui = new GUI({ title: '🐞 Debug GUI', width: 300 });
 
     const cameraFolder = gui.addFolder('Camera');
+    cameraFolder.add(cameraControls, 'enabled').name('Enable Controls');
     cameraFolder.add(cameraControls, 'autoRotate');
 
     const clothFolder = gui.addFolder('Cloth');
@@ -206,9 +278,38 @@ function init() {
     const interactionFolder = gui.addFolder('Interaction');
     interactionFolder.add({ scissorsMode }, 'scissorsMode').name('Scissors Mode').onChange((value: boolean) => {
       scissorsMode = value;
+      if (value) ballMode = false; // Disable ball mode when scissors is enabled
       // Change cursor when scissors mode is active
       canvas.style.cursor = value ? 'crosshair' : 'default';
     });
+    interactionFolder.add({ ballMode }, 'ballMode').name('Ball Mode').onChange((value: boolean) => {
+      ballMode = value;
+      if (value) {
+        scissorsMode = false; // Disable scissors mode when ball is enabled
+        // Change cursor when ball mode is active
+        canvas.style.cursor = 'pointer';
+      } else {
+        // Release any held ball when ball mode is disabled
+        if ((window as any).releaseHeldBallGlobal) {
+          (window as any).releaseHeldBallGlobal();
+        }
+        canvas.style.cursor = 'default';
+        // Check if controls should be enabled (based on GUI setting)
+        const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
+        if (enableControls && enableControls.getValue()) {
+          cameraControls.enabled = true;
+        }
+      }
+    });
+    
+    // Clear balls button
+    const clearBalls = () => {
+      if ((window as any).clearBallsInternal) {
+        (window as any).clearBallsInternal();
+      }
+    };
+    interactionFolder.add({ clearBalls }, 'clearBalls').name('Clear Balls');
+    
     interactionFolder.open();
 
     // persist GUI state in local storage on changes
@@ -332,6 +433,103 @@ function init() {
     const clothMesh = new LineSegments(clothGeometry, clothMaterial);
     scene.add(clothMesh);
 
+    // Ball physics system
+    interface Ball {
+      position: Vector3;
+      velocity: Vector3;
+      radius: number;
+      mesh: Mesh;
+    }
+
+    const balls: Ball[] = [];
+
+    function createBall(position: Vector3): Ball {
+      const ball: Ball = {
+        position: position.clone(),
+        velocity: new Vector3(0, 0, 0),
+        radius: 0.1,
+        mesh: new Mesh(
+          new SphereGeometry(0.1, 16, 16),
+          new MeshBasicMaterial({ color: 0xff4444 })
+        )
+      };
+      ball.mesh.position.copy(position);
+      scene.add(ball.mesh);
+      balls.push(ball);
+      return ball;
+    }
+
+    function updateBalls() {
+      for (const ball of balls) {
+        // Skip physics for held ball
+        if (ball === heldBall) continue;
+        
+        // Apply gravity
+        ball.velocity.y -= 0.001;
+        
+        // Update position
+        ball.position.add(ball.velocity);
+        ball.mesh.position.copy(ball.position);
+        
+        // Ground collision (simple)
+        if (ball.position.y < 0.5) {
+          ball.position.y = 0.5;
+          ball.velocity.y *= -0.8; // Bounce with energy loss
+        }
+        
+        // Check collision with cloth particles
+        for (let y = 0; y < segmentsY; y++) {
+          for (let x = 0; x < segmentsX; x++) {
+            const particle = particles[y][x];
+            const distance = ball.position.distanceTo(particle.position);
+            
+            if (distance < ball.radius + 0.02) { // 0.02 is particle "radius"
+              // Calculate collision response
+              const collisionNormal = particle.position.clone().sub(ball.position).normalize();
+              const separation = ball.radius + 0.02 - distance;
+              
+              // Separate ball and particle
+              ball.position.sub(collisionNormal.clone().multiplyScalar(separation * 0.5));
+              if (!particle.pinned) {
+                particle.position.add(collisionNormal.clone().multiplyScalar(separation * 0.5));
+                
+                // Apply impulse to particle
+                const impulse = ball.velocity.clone().multiplyScalar(0.1);
+                particle.addForce(impulse);
+              }
+              
+              // Reflect ball velocity
+              ball.velocity.reflect(collisionNormal).multiplyScalar(0.8);
+              ball.mesh.position.copy(ball.position);
+            }
+          }
+        }
+      }
+      
+      // Update held ball collision with cloth (but no physics)
+      if (heldBall) {
+        for (let y = 0; y < segmentsY; y++) {
+          for (let x = 0; x < segmentsX; x++) {
+            const particle = particles[y][x];
+            const distance = heldBall.position.distanceTo(particle.position);
+            
+            if (distance < heldBall.radius + 0.02) {
+              // Only push particles away from held ball
+              const collisionNormal = particle.position.clone().sub(heldBall.position).normalize();
+              const separation = heldBall.radius + 0.02 - distance;
+              
+              if (!particle.pinned) {
+                particle.position.add(collisionNormal.clone().multiplyScalar(separation));
+                // Apply small force to make it more interactive
+                const force = collisionNormal.clone().multiplyScalar(0.01);
+                particle.addForce(force);
+              }
+            }
+          }
+        }
+      }
+    }
+
     function satisfyConstraints() {
       for (const constraint of constraints) {
         if (!constraint.active) continue;
@@ -370,6 +568,8 @@ function init() {
         for (let x = 0; x < segmentsX; x++) particles[y][x].integrate();
       // Satisfy constraints with more iterations for better stability
       for (let i = 0; i < 5; i++) satisfyConstraints();
+      // Update balls
+      updateBalls();
       
       // Helper function to get color based on tension
       function getTensionColor(tension: number, isReinforced: boolean): Color {
@@ -470,10 +670,86 @@ function init() {
       }
     }
 
+    // Ball creation function
+    function createBallAtMouseInternal() {
+      const mouseVector = new Vector2(mouse.x, mouse.y);
+      raycaster.setFromCamera(mouseVector, camera);
+      
+      // Create ball at a position in front of the camera
+      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const ballPosition = camera.position.clone().add(cameraDirection.multiplyScalar(2));
+      
+      const ball = createBall(ballPosition);
+      
+      // Hold the ball immediately after creation
+      heldBall = ball;
+      holdOffset.set(0, 0, 0); // No offset needed for new balls
+      
+      // Set ball color to indicate it's being held
+      (ball.mesh.material as MeshBasicMaterial).color.setHex(0x44ff44); // Green when held
+    }
+    
+    // Update held ball position to follow mouse
+    function updateHeldBallPositionInternal() {
+      if (!heldBall) return;
+      
+      const mouseVector = new Vector2(mouse.x, mouse.y);
+      raycaster.setFromCamera(mouseVector, camera);
+      
+      // Project mouse position to 3D space at a fixed distance from camera
+      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const newPosition = camera.position.clone().add(cameraDirection.multiplyScalar(2));
+      
+      // Add mouse offset
+      const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      
+      newPosition.add(right.multiplyScalar(mouse.x * 2));
+      newPosition.add(up.multiplyScalar(mouse.y * 2));
+      
+      heldBall.position.copy(newPosition);
+      heldBall.mesh.position.copy(newPosition);
+      
+      // Reset velocity while holding
+      heldBall.velocity.set(0, 0, 0);
+    }
+    
+    // Release held ball
+    function releaseHeldBallInternal() {
+      if (!heldBall) return;
+      
+      // Change color back to normal
+      (heldBall.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red when released
+      
+      // Give ball some initial velocity based on camera direction
+      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      heldBall.velocity.copy(cameraDirection.multiplyScalar(0.05));
+      
+      heldBall = null;
+      
+      // Check if controls should be enabled (based on GUI setting)
+      const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
+      if (enableControls && enableControls.getValue()) {
+        cameraControls.enabled = true;
+      }
+    }
+
+    // Clear balls function
+    function clearBallsInternal() {
+      for (const ball of balls) {
+        scene.remove(ball.mesh);
+      }
+      balls.length = 0; // Clear the array
+    }
+
     // Expose functions and variables for animation loop and GUI
     (window as any).updateCloth = updateCloth;
     (window as any).clothMesh = clothMesh;
     (window as any).cutClothAtMouseInternal = cutClothAtMouseInternal;
+    (window as any).createBallAtMouseInternal = createBallAtMouseInternal;
+    (window as any).updateHeldBallPositionInternal = updateHeldBallPositionInternal;
+    (window as any).releaseHeldBallInternal = releaseHeldBallInternal;
+    (window as any).clearBallsInternal = clearBallsInternal;
   }
 
   // Initial cloth creation
