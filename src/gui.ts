@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clothParams, ballConfig } from './config';
+import { clothParams, ballConfig, physicsConfig } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 
@@ -77,10 +77,43 @@ export class GUIManager {
       .add(clothParams, 'holeCreationRadius', 0.05, 0.3, 0.01)
       .name('Hole Creation Radius');
 
+    this.setupPhysicsControls(clothFolder);
     this.setupWindControls(clothFolder);
     this.setupGroundControls(clothFolder);
     
     clothFolder.open();
+  }
+
+  private setupPhysicsControls(clothFolder: GUI): void {
+    const physicsFolder = clothFolder.addFolder('Physics');
+    
+    physicsFolder
+      .add(physicsConfig, 'gravity', 0.01, 0.2, 0.01)
+      .name('Gravity');
+      
+    physicsFolder
+      .add(physicsConfig, 'damping', 0.1, 1.0, 0.1)
+      .name('Damping');
+      
+    physicsFolder
+      .add(physicsConfig, 'constraintIterations', 1, 15, 1)
+      .name('Constraint Iterations');
+      
+    const collisionFolder = physicsFolder.addFolder('Self Collision');
+    
+    collisionFolder
+      .add(physicsConfig, 'selfCollisionEnabled')
+      .name('Enable Self Collision');
+      
+    collisionFolder
+      .add(physicsConfig, 'selfCollisionRadius', 0.005, 0.1, 0.005)
+      .name('Collision Radius');
+      
+    collisionFolder
+      .add(physicsConfig, 'selfCollisionStiffness', 0.1, 3.0, 0.1)
+      .name('Collision Stiffness');
+      
+    collisionFolder.open();
   }
 
   private setupWindControls(clothFolder: GUI): void {

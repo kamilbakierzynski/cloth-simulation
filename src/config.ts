@@ -3,8 +3,8 @@ export const CANVAS_ID = 'scene';
 export const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 80, // Optimal balance between detail and performance
-  segmentsY: 80,
+  segmentsX: 40, // Reduced from 80 for better performance
+  segmentsY: 40, // Reduced from 80 for better performance
   breakingTension: 3.7, // Softer breaking tension for more flexible fabric
   reinforcementStrength: 4, // Reduced for more natural fabric behavior
   showTensionColors: false,
@@ -21,8 +21,8 @@ export const clothParams = {
   windGusts: true,
   enableGroundCollision: true,
   groundHeight: 0.4,
-  groundBounce: 0.05, // Less bounce for fabric-like behavior
-  groundFriction: 0.6, // More friction for realistic fabric draping
+  groundBounce: 0.02, // Very little bounce for realistic fabric behavior
+  groundFriction: 0.8, // High friction to help cloth rest on ground
 };
 
 export const ballConfig = {
@@ -35,9 +35,13 @@ export const ballConfig = {
 export const physicsConfig = {
   gravity: 0.05, // Slightly reduced gravity for softer fabric behavior
   damping: 0.4, // Moderate damping for natural fabric movement
-  constraintIterations: 6, // Balanced iterations for stability and softness
-  constraintCorrectionFactor: 0.85, // Slightly softer correction for fabric-like flexibility
+  constraintIterations: 2, // Heavily reduced for 60fps performance
+  constraintCorrectionFactor: 0.9, // Increased to compensate for fewer iterations
   shearStiffness: 0.6, // Reduced shear stiffness for softer edges
   bendingStiffness: 0.3, // Lower bending stiffness for more natural draping
   edgeSoftening: 0.15, // New parameter for edge smoothing
+  selfCollisionEnabled: true, // Enable particle self-collision
+  selfCollisionRadius: 0.04, // Slightly larger radius to reduce collision pairs
+  selfCollisionStiffness: 1.2, // Increased to be more effective with fewer checks
+  selfCollisionInterval: 4, // Only check every 4th frame for massive performance boost
 };

@@ -7,7 +7,7 @@ import {
   BufferAttribute,
   Color
 } from 'three';
-import { Particle, satisfyConstraints } from './physics';
+import { Particle, satisfyConstraints, handleSelfCollisions, enforceGroundCollisions } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
@@ -238,10 +238,20 @@ export class ClothSimulation {
       }
     }
     
-    // Satisfy constraints
+    // Satisfy constraints with optimized iterations
     for (let i = 0; i < physicsConfig.constraintIterations; i++) {
       satisfyConstraints(this.constraints);
     }
+    
+    // Handle self-collisions less frequently for better performance
+    // Only run collision detection every other frame or when needed
+    const frameCount = Math.floor(Date.now() / 16); // Approximate frame counter
+    if (frameCount % 2 === 0) {
+      handleSelfCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
+    }
+    
+    // Enforce ground collisions after all constraint solving to prevent glitching
+    enforceGroundCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
     
     // Update balls
     this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints, deltaTime);
