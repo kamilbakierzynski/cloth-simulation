@@ -91,13 +91,13 @@ function init() {
   // ===== 🎥 CAMERA =====
   {
     camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
-    camera.position.set(0, 2, 2);
+    camera.position.set(0, 2, 1);
   }
 
   // ===== 🕹️ CONTROLS =====
   {
     cameraControls = new OrbitControls(camera, canvas);
-    cameraControls.target.set(0, 1.5, 0);
+    cameraControls.target.set(0, 2, -1); // Center on cloth position (y=3.0 is top, so center around y=2.0)
     cameraControls.enableDamping = true;
     cameraControls.autoRotate = false;
     cameraControls.update();
@@ -213,6 +213,13 @@ function init() {
       gui.reset();
     };
     gui.add({ resetGui }, 'resetGui').name('RESET');
+
+    // reset cloth button
+    const resetCloth = () => {
+      if ((window as any).clothMesh) scene.remove((window as any).clothMesh);
+      createCloth();
+    };
+    gui.add({ resetCloth }, 'resetCloth').name('RESET CLOTH');
 
     gui.close();
   }
