@@ -57,6 +57,52 @@ let raycaster: Raycaster;
 // Ball interaction mode
 let ballMode = false;
 
+// Global ball management
+interface Ball {
+  position: Vector3;
+  velocity: Vector3;
+  radius: number;
+  mesh: Mesh;
+}
+
+const balls: Ball[] = [];
+const maxBalls = 10; // Maximum number of balls allowed at once
+
+// Global ball functions
+function createBall(position: Vector3): Ball {
+  const ball: Ball = {
+    position: position.clone(),
+    velocity: new Vector3(0, 0, 0),
+    radius: 0.08,
+    mesh: new Mesh(
+      new SphereGeometry(0.08, 16, 16),
+      new MeshBasicMaterial({ color: 0xff4444 })
+    )
+  };
+  ball.mesh.position.copy(position);
+  scene.add(ball.mesh);
+  
+  // Add new ball to the queue
+  balls.push(ball);
+  
+  // Remove oldest balls if we exceed the limit (FIFO queue)
+  while (balls.length > maxBalls) {
+    const oldestBall = balls.shift(); // Remove from front of array (oldest)
+    if (oldestBall) {
+      scene.remove(oldestBall.mesh);
+    }
+  }
+  
+  return ball;
+}
+
+function clearBallsInternal() {
+  for (const ball of balls) {
+    scene.remove(ball.mesh);
+  }
+  balls.length = 0; // Clear the array
+}
+
 // Global function for cutting cloth
 function cutClothAtMouse() {
   if ((window as any).cutClothAtMouseInternal) {
@@ -412,44 +458,6 @@ function init() {
     const clothMesh = new LineSegments(clothGeometry, clothMaterial);
     scene.add(clothMesh);
 
-    // Ball physics system
-    interface Ball {
-      position: Vector3;
-      velocity: Vector3;
-      radius: number;
-      mesh: Mesh;
-    }
-
-    const balls: Ball[] = [];
-    const maxBalls = 10; // Maximum number of balls allowed at once
-
-    function createBall(position: Vector3): Ball {
-      const ball: Ball = {
-        position: position.clone(),
-        velocity: new Vector3(0, 0, 0),
-        radius: 0.08, // Reduced from 0.15 to make smaller
-        mesh: new Mesh(
-          new SphereGeometry(0.08, 16, 16), // Smaller size
-          new MeshBasicMaterial({ color: 0xff4444 })
-        )
-      };
-      ball.mesh.position.copy(position);
-      scene.add(ball.mesh);
-      
-      // Add new ball to the queue
-      balls.push(ball);
-      
-      // Remove oldest balls if we exceed the limit (FIFO queue)
-      while (balls.length > maxBalls) {
-        const oldestBall = balls.shift(); // Remove from front of array (oldest)
-        if (oldestBall) {
-          scene.remove(oldestBall.mesh);
-        }
-      }
-      
-      return ball;
-    }
-
     function updateBalls() {
       for (const ball of balls) {
         // Store previous position for swept collision detection
@@ -474,8 +482,6 @@ function init() {
         const movementLength = ballMovement.length();
         
         if (movementLength > 0) {
-          const movementDirection = ballMovement.clone().normalize();
-          
           // Swept sphere collision detection
           for (let y = 0; y < segmentsY && !hasCollided; y++) {
             for (let x = 0; x < segmentsX && !hasCollided; x++) {
@@ -816,24 +822,19 @@ function init() {
       // Set projectile color to indicate it's a fired projectile
       (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff); // Blue for projectiles
     }
-    // Clear balls function
-    function clearBallsInternal() {
-      for (const ball of balls) {
-        scene.remove(ball.mesh);
-      }
-      balls.length = 0; // Clear the array
-    }
 
     // Expose functions and variables for animation loop and GUI
     (window as any).updateCloth = updateCloth;
     (window as any).clothMesh = clothMesh;
     (window as any).cutClothAtMouseInternal = cutClothAtMouseInternal;
     (window as any).createBallAtMouseInternal = createBallAtMouseInternal;
-    (window as any).clearBallsInternal = clearBallsInternal;
   }
 
   // Initial cloth creation
   createCloth();
+  
+  // Expose global ball functions
+  (window as any).clearBallsInternal = clearBallsInternal;
 }
 
 function animate() {
