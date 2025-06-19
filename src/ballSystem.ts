@@ -224,13 +224,7 @@ export class BallSystem {
       ball.velocity.multiplyScalar(0.6); // Energy loss when bouncing
     }
     
-    // Visual feedback
-    if (clothParams.enableBallColorChange) {
-      (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444);
-      setTimeout(() => {
-        (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
-      }, 150);
-    }
+    // Visual feedback removed - enableBallColorChange option was removed
   }
 
   private handleFallbackCollision(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number, deltaTime: number): void {

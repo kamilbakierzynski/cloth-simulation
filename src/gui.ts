@@ -54,10 +54,6 @@ export class GUIManager {
       .name('Seam Strength');
       
     clothFolder
-      .add(clothParams, 'showTensionColors')
-      .name('Show Tension Colors');
-      
-    clothFolder
       .add(clothParams, 'enableTensionBreaking')
       .name('Enable Tension Breaking');
       
@@ -68,10 +64,6 @@ export class GUIManager {
     clothFolder
       .add(clothParams, 'ballBreakThreshold', 1.0, 20.0, 0.5)
       .name('Ball Break Threshold');
-      
-    clothFolder
-      .add(clothParams, 'enableBallColorChange')
-      .name('Ball Color Change on Hit');
       
     clothFolder
       .add(clothParams, 'holeCreationRadius', 0.05, 0.3, 0.01)
