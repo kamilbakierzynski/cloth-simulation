@@ -162,14 +162,14 @@ function init() {
 
     const clothFolder = gui.addFolder('Cloth');
     clothFolder
-      .add(clothParams, 'segmentsX', 2, 50, 1)
+      .add(clothParams, 'segmentsX', 2, 100, 1)
       .name('Segments X')
       .onFinishChange(() => {
         if ((window as any).clothMesh) scene.remove((window as any).clothMesh);
         createCloth();
       });
     clothFolder
-      .add(clothParams, 'segmentsY', 2, 50, 1)
+      .add(clothParams, 'segmentsY', 2, 100, 1)
       .name('Segments Y')
       .onFinishChange(() => {
         if ((window as any).clothMesh) scene.remove((window as any).clothMesh);
