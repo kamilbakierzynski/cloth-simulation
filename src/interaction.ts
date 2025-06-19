@@ -1,6 +1,7 @@
 // Interaction handling for mouse input and controls
 import { Vector2, Vector3, Raycaster, PerspectiveCamera } from 'three';
 import { ClothSimulation } from './cloth';
+import { ballConfig } from './config';
 import type { InteractionState, MouseState } from './types';
 
 export class InteractionHandler {
@@ -106,7 +107,7 @@ export class InteractionHandler {
     
     // Calculate velocity
     const direction = targetPosition.clone().sub(launchPosition).normalize();
-    const launchSpeed = 0.6;
+    const launchSpeed = ballConfig.ballSpeed; // Use configurable speed
     const velocity = direction.multiplyScalar(launchSpeed);
     
     // Create ball with velocity

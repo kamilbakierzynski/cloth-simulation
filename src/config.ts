@@ -10,8 +10,8 @@ export const clothParams = {
   reinforcementStrength: 6,
   showTensionColors: false,
   enableTensionBreaking: true,
-  ballImpactStrength: 2.0, // Increased to make cloth deform more dramatically
-  ballBreakThreshold: 0.08, // Balanced to require some force but not too much
+  ballImpactStrength: 1.2, // Increased to make cloth deform more dramatically
+  ballBreakThreshold: 0.05, // Balanced to require some force but not too much
   enableBallColorChange: false,
   holeCreationRadius: 0.16, // Slightly smaller holes for more realistic tearing
   // Wind simulation parameters
@@ -32,6 +32,7 @@ export const ballConfig = {
   maxBalls: 10,
   defaultRadius: 0.08,
   frameCooldown: 5, // Reduced from 10 to allow faster hole creation
+  ballSpeed: 0.4, // Adjustable speed for ejected balls
 };
 
 export const physicsConfig = {
