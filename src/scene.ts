@@ -37,6 +37,7 @@ const clothParams = {
   height: 2,
   segmentsX: 50,
   segmentsY: 50,
+  breakingTension: 0.4, // Tension threshold for breaking constraints
 };
 
 // Scissors mode
@@ -173,6 +174,12 @@ function init() {
         if ((window as any).clothMesh) scene.remove((window as any).clothMesh);
         createCloth();
       });
+    clothFolder
+      .add(clothParams, 'breakingTension', 0.1, 1.0, 0.01)
+      .name('Breaking Tension')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -298,6 +305,13 @@ function init() {
         
         // Calculate tension (how much the constraint is stretched)
         constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
+        
+        // Break constraint if tension is too high (red zone)
+        const breakingTension = clothParams.breakingTension;
+        if (constraint.tension > breakingTension) {
+          constraint.active = false;
+          continue; // Skip applying forces to broken constraint
+        }
         
         // Increased correction factor for more tension
         const correction = diff.multiplyScalar(0.8 * (1 - restDistance / currentDist));
