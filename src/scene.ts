@@ -40,6 +40,7 @@ const clothParams = {
   breakingTension: 0.7, // Tension threshold for breaking constraints
   reinforcementStrength: 6, // How much stronger reinforced areas are
   showTensionColors: true, // Enable/disable tension-based coloring
+  enableTensionBreaking: true, // Enable/disable automatic tension breaking
 };
 
 // Scissors mode
@@ -194,6 +195,12 @@ function init() {
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
+    clothFolder
+      .add(clothParams, 'enableTensionBreaking')
+      .name('Enable Tension Breaking')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -337,14 +344,17 @@ function init() {
         constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
         
         // Break constraint if tension is too high (red zone)
-        // Reinforced constraints (seams/hems) are much stronger
-        const breakingTension = constraint.reinforced 
-          ? clothParams.breakingTension * clothParams.reinforcementStrength 
-          : clothParams.breakingTension;
-          
-        if (constraint.tension > breakingTension) {
-          constraint.active = false;
-          continue; // Skip applying forces to broken constraint
+        // Only break if tension breaking is enabled
+        if (clothParams.enableTensionBreaking) {
+          // Reinforced constraints (seams/hems) are much stronger
+          const breakingTension = constraint.reinforced 
+            ? clothParams.breakingTension * clothParams.reinforcementStrength 
+            : clothParams.breakingTension;
+            
+          if (constraint.tension > breakingTension) {
+            constraint.active = false;
+            continue; // Skip applying forces to broken constraint
+          }
         }
         
         // Increased correction factor for more tension
