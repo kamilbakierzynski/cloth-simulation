@@ -32,8 +32,8 @@ let gui: GUI;
 const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 20,
-  segmentsY: 20,
+  segmentsX: 50,
+  segmentsY: 50,
 };
 
 init();
@@ -73,13 +73,13 @@ function init() {
   // ===== 🎥 CAMERA =====
   {
     camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
-    camera.position.set(1, 3, 3);
+    camera.position.set(0, 2, 2);
   }
 
   // ===== 🕹️ CONTROLS =====
   {
     cameraControls = new OrbitControls(camera, canvas);
-    cameraControls.target.set(0, 2, 0);
+    cameraControls.target.set(0, 1.5, 0);
     cameraControls.enableDamping = true;
     cameraControls.autoRotate = false;
     cameraControls.update();
@@ -170,9 +170,9 @@ function init() {
       integrate() {
         if (this.pinned) return;
         const temp = this.position.clone();
-        // Verlet integration
-        this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.98));
-        this.position.y -= 0.002; // gravity
+        // Verlet integration with increased damping for more tension
+        this.position.add(this.position.clone().sub(this.previous).multiplyScalar(0.995));
+        this.position.y -= 0.0005; // reduced gravity for less sagging
         this.previous.copy(temp);
       }
     }
@@ -209,7 +209,7 @@ function init() {
     const clothGeometry = new BufferGeometry();
     const positions = new Float32Array(segmentsX * segmentsY * 3);
     clothGeometry.setAttribute('position', new BufferAttribute(positions, 3));
-    const clothMaterial = new LineBasicMaterial({ color: 0x00bfff });
+    const clothMaterial = new LineBasicMaterial({ color: 0xffffff });
     const clothMesh = new LineSegments(clothGeometry, clothMaterial);
     scene.add(clothMesh);
 
@@ -218,7 +218,8 @@ function init() {
         const diff = p2.position.clone().sub(p1.position);
         const currentDist = diff.length();
         if (currentDist === 0) continue;
-        const correction = diff.multiplyScalar(0.5 * (1 - dist / currentDist));
+        // Increased correction factor for more tension
+        const correction = diff.multiplyScalar(0.8 * (1 - dist / currentDist));
         if (!p1.pinned) p1.position.add(correction);
         if (!p2.pinned) p2.position.sub(correction);
       }
@@ -228,8 +229,8 @@ function init() {
       // Integrate
       for (let y = 0; y < segmentsY; y++)
         for (let x = 0; x < segmentsX; x++) particles[y][x].integrate();
-      // Satisfy constraints
-      for (let i = 0; i < 3; i++) satisfyConstraints();
+      // Satisfy constraints with more iterations for better stability
+      for (let i = 0; i < 5; i++) satisfyConstraints();
       // Update geometry
       let idx = 0;
       for (let y = 0; y < segmentsY; y++) {
