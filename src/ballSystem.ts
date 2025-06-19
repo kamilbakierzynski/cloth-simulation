@@ -158,17 +158,20 @@ export class BallSystem {
     // Determine if ball should penetrate based on velocity and impact
     let shouldPenetrate = false;
     if (canCreateHole && impactForce > penetrationThreshold) {
-      // High-velocity balls can penetrate even without high tension
-      // Penetration chance based on impact force
-      const penetrationChance = Math.min(1.0, (impactForce - penetrationThreshold) / (clothParams.ballBreakThreshold * 2));
+      // More predictable penetration logic
+      const baseChance = Math.min(0.8, (impactForce - penetrationThreshold) / clothParams.ballBreakThreshold);
       
-      // Also check for high tension constraints to make breaking easier
+      // Check for high tension constraints to make breaking easier
       const nearbyHighTensionConstraints = this.findHighTensionConstraints(collisionPoint, constraints);
-      const tensionBonus = nearbyHighTensionConstraints.length > 0 ? 0.4 : 0;
+      const tensionBonus = nearbyHighTensionConstraints.length > 0 ? 0.3 : 0;
       
-      const finalPenetrationChance = Math.min(1.0, penetrationChance + tensionBonus);
+      // Ensure high-speed impacts always penetrate
+      const speedBonus = impactForce > clothParams.ballBreakThreshold * 0.8 ? 0.5 : 0;
       
-      if (finalPenetrationChance > 0.3 || impactForce > clothParams.ballBreakThreshold) {
+      const finalPenetrationChance = Math.min(1.0, baseChance + tensionBonus + speedBonus);
+      
+      // Lower threshold for more reliable hole creation
+      if (finalPenetrationChance > 0.2 || impactForce > clothParams.ballBreakThreshold * 0.6) {
         shouldPenetrate = true;
         ball.hasHitCloth = true;
         ball.lastCollisionFrame = this.currentFrame;
