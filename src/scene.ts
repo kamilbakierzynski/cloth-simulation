@@ -65,35 +65,36 @@ function init(): void {
 function animate(currentTime: number = 0): void {
   requestAnimationFrame(animate);
 
-  const deltaTime = currentTime - lastTime;
+  stats.begin();
+
+  // Calculate frame-rate independent delta time
+  const deltaTime = lastTime ? currentTime - lastTime : 16.67; // Default to 60fps on first frame
+  lastTime = currentTime;
   
-  // Accumulate frame time to control frame rate
-  frameTimeAccumulator += deltaTime;
+  // Clamp deltaTime to prevent simulation instability
+  const clampedDeltaTime = Math.min(deltaTime, 33.33); // Cap at 30fps minimum
   
-  // Only update if enough time has passed for 60fps
-  if (frameTimeAccumulator >= targetFrameTime) {
-    lastTime = currentTime;
-    
-    // Use fixed delta time for 60fps (16.67ms)
-    const dt = targetFrameTime / 1000; // Convert to seconds
-
-    stats.begin();
-
-    if (resizeRendererToDisplaySize(renderer)) {
-      const canvas = renderer.domElement;
-      camera.aspect = canvas.clientWidth / canvas.clientHeight;
-      camera.updateProjectionMatrix();
-    }
-
-    cameraControls.update();
-
-    clothSimulation.update(dt);
-
-    renderer.render(scene, camera);
-    
-    stats.end();
-    
-    // Reset accumulator, keeping any overflow for next frame
+  // Fixed timestep approach: accumulate real time and run simulation steps
+  frameTimeAccumulator += clampedDeltaTime;
+  
+  // Run physics simulation at consistent 60fps
+  let simulationSteps = 0;
+  while (frameTimeAccumulator >= targetFrameTime && simulationSteps < 4) { // Max 4 steps to prevent spiral of death
+    const fixedDt = targetFrameTime / 1000; // 16.67ms = 0.01667 seconds
+    clothSimulation.update(fixedDt);
     frameTimeAccumulator -= targetFrameTime;
+    simulationSteps++;
   }
+
+  // Always render for smooth visuals
+  if (resizeRendererToDisplaySize(renderer)) {
+    const canvas = renderer.domElement;
+    camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    camera.updateProjectionMatrix();
+  }
+
+  cameraControls.update();
+  renderer.render(scene, camera);
+  
+  stats.end();
 }
