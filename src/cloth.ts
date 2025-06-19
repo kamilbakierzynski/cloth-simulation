@@ -40,8 +40,8 @@ export class ClothSimulation {
       side: 2, // Double-sided
       transparent: true,
       opacity: 0.95,
-      shininess: 60, // Add some shininess for light reflections
-      specular: new Color(0.8, 0.8, 0.8), // White specular highlights
+      shininess: 5, // Much lower shininess for fabric-like appearance
+      specular: new Color(0.1, 0.1, 0.1), // Very dark specular for matte finish
       flatShading: false // Enable smooth shading for softer edges
     });
     this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
