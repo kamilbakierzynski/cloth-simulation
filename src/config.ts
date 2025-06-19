@@ -10,7 +10,7 @@ export const clothParams = {
   showTensionColors: false,
   enableTensionBreaking: true,
   ballImpactStrength: 1.2,
-  ballBreakThreshold: 0.05,
+  ballBreakThreshold: 8.0, // Reduced threshold for easier penetration
   enableBallColorChange: false,
   holeCreationRadius: 0.16,
   enableWind: true,
@@ -29,7 +29,7 @@ export const ballConfig = {
   maxBalls: 10,
   defaultRadius: 0.08,
   frameCooldown: 5,
-  ballSpeed: 15,
+  ballSpeed: 25, // Increased speed for projectile behavior
 };
 
 export const physicsConfig = {

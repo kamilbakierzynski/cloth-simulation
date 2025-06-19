@@ -61,17 +61,20 @@ export class BallSystem {
     // Store previous position for swept collision detection
     const prevPosition = ball.position.clone();
     
-    // Apply gravity - scaled for fixed timestep (much stronger than before)
-    const gravity = 12.0; // Adjusted for fixed timestep physics
+    // Apply gravity - scaled for fixed timestep
+    const gravity = 12.0;
     ball.velocity.y -= gravity * deltaTime;
     
     // Update position with velocity integration
     ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime));
     
-    // Ground collision (simple)
-    if (ball.position.y < 0.5) {
-      ball.position.y = 0.5;
-      ball.velocity.y *= -0.8; // Bounce with energy loss
+    // Ground collision with better handling
+    const groundLevel = Math.max(0.5, clothParams.groundHeight + ball.radius);
+    if (ball.position.y < groundLevel) {
+      ball.position.y = groundLevel;
+      ball.velocity.y = Math.abs(ball.velocity.y) * 0.7; // Bounce with energy loss, ensure upward velocity
+      ball.velocity.x *= 0.9; // Apply some friction
+      ball.velocity.z *= 0.9;
     }
     
     // Advanced collision detection with cloth particles
@@ -142,48 +145,81 @@ export class BallSystem {
   }
 
   private processCollision(ball: Ball, particle: Particle, collisionData: any, canCreateHole: boolean, constraints: Constraint[], deltaTime: number): void {
-    const { t, x, y, ballMovement, prevPosition } = collisionData;
+    const { t, ballMovement, prevPosition } = collisionData;
     
     // Calculate exact collision point and normal
     const collisionPoint = prevPosition.clone().add(ballMovement.clone().multiplyScalar(t));
     const collisionNormal = collisionPoint.clone().sub(particle.position).normalize();
     
-    // Calculate impact force
+    // Calculate impact force and penetration capability
     const impactForce = ball.velocity.length();
+    const penetrationThreshold = clothParams.ballBreakThreshold * 0.3; // Lower threshold for penetration
     
-    if (!particle.pinned) {
-      // Apply strong impulse to move the cloth - adjusted for fixed timestep
-      const impulseStrength = clothParams.ballImpactStrength * 90.0; // Scaled up for fixed timestep
-      const impulse = ball.velocity.clone().multiplyScalar(impulseStrength * deltaTime);
-      particle.addForce(impulse, deltaTime);
+    // Determine if ball should penetrate based on velocity and impact
+    let shouldPenetrate = false;
+    if (canCreateHole && impactForce > penetrationThreshold) {
+      // High-velocity balls can penetrate even without high tension
+      // Penetration chance based on impact force
+      const penetrationChance = Math.min(1.0, (impactForce - penetrationThreshold) / (clothParams.ballBreakThreshold * 2));
       
-      // Apply force to surrounding particles for more realistic cloth deformation
-      this.applyRadialForce(collisionPoint, ball.velocity, constraints, deltaTime);
+      // Also check for high tension constraints to make breaking easier
+      const nearbyHighTensionConstraints = this.findHighTensionConstraints(collisionPoint, constraints);
+      const tensionBonus = nearbyHighTensionConstraints.length > 0 ? 0.4 : 0;
       
-      // Enhanced constraint breaking
-      if (canCreateHole && impactForce > clothParams.ballBreakThreshold) {
+      const finalPenetrationChance = Math.min(1.0, penetrationChance + tensionBonus);
+      
+      if (finalPenetrationChance > 0.3 || impactForce > clothParams.ballBreakThreshold) {
+        shouldPenetrate = true;
         ball.hasHitCloth = true;
         ball.lastCollisionFrame = this.currentFrame;
         this.breakConstraints(collisionPoint, constraints, deltaTime);
-        
-        // Ball continues through with minimal slowdown
-        ball.velocity.multiplyScalar(0.9); // Minimal resistance when breaking through
-        return;
       }
     }
     
-    // Only reflect if we didn't break through the cloth
-    // Move ball to the collision point smoothly instead of teleporting
-    ball.position.copy(collisionPoint);
+    if (!particle.pinned) {
+      // Apply impulse to move the cloth
+      const impulseStrength = shouldPenetrate ? 
+        clothParams.ballImpactStrength * 60.0 : // Higher force when penetrating
+        clothParams.ballImpactStrength * 40.0;  // Moderate force for normal collision
+      
+      const impulse = ball.velocity.clone().multiplyScalar(impulseStrength * deltaTime);
+      particle.addForce(impulse, deltaTime);
+      
+      // Apply force to surrounding particles
+      this.applyRadialForce(collisionPoint, ball.velocity, constraints, deltaTime);
+    }
     
-    // Push ball away from particle by separation distance along collision normal
-    const separation = ball.radius + 0.05;
-    ball.position.add(collisionNormal.multiplyScalar(separation));
+    if (shouldPenetrate) {
+      // Ball penetrates through with some slowdown
+      const penetrationResistance = 0.85; // 15% velocity loss when penetrating
+      ball.velocity.multiplyScalar(penetrationResistance);
+      
+      // Slightly adjust trajectory for realism
+      const trajectoryDeviation = collisionNormal.clone().multiplyScalar(0.1);
+      ball.velocity.add(trajectoryDeviation);
+      return;
+    }
     
-    // Reflect ball velocity
-    const velocityDotNormal = ball.velocity.dot(collisionNormal);
-    ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
-    ball.velocity.multiplyScalar(0.7); // Energy loss only when bouncing off
+    // Ball doesn't penetrate - either bounce or get stopped
+    if (impactForce > penetrationThreshold * 0.5) {
+      // Partial penetration - ball slows down significantly but continues in same direction
+      ball.velocity.multiplyScalar(0.3);
+      
+      // Push ball slightly away to prevent multiple collisions
+      ball.position.add(collisionNormal.multiplyScalar(ball.radius * 0.1));
+    } else {
+      // Low velocity - traditional bounce
+      ball.position.copy(collisionPoint);
+      
+      // Push ball away from particle
+      const separation = ball.radius + 0.05;
+      ball.position.add(collisionNormal.multiplyScalar(separation));
+      
+      // Reflect ball velocity
+      const velocityDotNormal = ball.velocity.dot(collisionNormal);
+      ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
+      ball.velocity.multiplyScalar(0.6); // Energy loss when bouncing
+    }
     
     // Visual feedback
     if (clothParams.enableBallColorChange) {
@@ -203,26 +239,43 @@ export class BallSystem {
         if (currentDistance < ball.radius + 0.03) {
           const collisionNormal = ball.position.clone().sub(particle.position).normalize();
           const separation = ball.radius + 0.03 - currentDistance;
+          const impactForce = ball.velocity.length();
           
-          // Move ball slightly to prevent overlap
-          ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.3));
-          
-          if (!particle.pinned) {
-            // Apply stronger force to cloth particle to push it away - adjusted for fixed timestep
-            const pushForceStrength = clothParams.ballImpactStrength * 48.0; // Scaled up for fixed timestep
-            const pushForce = ball.velocity.clone().multiplyScalar(pushForceStrength * deltaTime);
-            particle.addForce(pushForce, deltaTime);
+          // Check if ball should penetrate
+          if (ball.hasHitCloth || impactForce > clothParams.ballBreakThreshold * 0.5) {
+            // Penetrating behavior - push through with resistance
+            ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.5));
             
-            // Additional displacement force based on collision normal - adjusted for fixed timestep
-            const displacementForce = collisionNormal.clone().multiplyScalar(-3.0 * deltaTime); // Scaled up
-            particle.addForce(displacementForce, deltaTime);
-          }
-          
-          // Minimal ball velocity change - cloth should move, not ball
-          if (ball.hasHitCloth) {
-            ball.velocity.multiplyScalar(0.95); // Very minimal resistance when passing through hole
+            if (!particle.pinned) {
+              // Apply penetration force
+              const penetrationForce = clothParams.ballImpactStrength * 25.0;
+              const pushForce = ball.velocity.clone().multiplyScalar(penetrationForce * deltaTime);
+              particle.addForce(pushForce, deltaTime);
+              
+              // Displacement force
+              const displacementForce = collisionNormal.clone().multiplyScalar(-1.5 * deltaTime);
+              particle.addForce(displacementForce, deltaTime);
+            }
+            
+            // Moderate velocity reduction for penetration
+            ball.velocity.multiplyScalar(0.88);
           } else {
-            ball.velocity.multiplyScalar(0.85); // Some resistance for initial contact
+            // Normal collision behavior - more separation
+            ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.8));
+            
+            if (!particle.pinned) {
+              // Normal collision force
+              const pushForceStrength = clothParams.ballImpactStrength * 35.0;
+              const pushForce = ball.velocity.clone().multiplyScalar(pushForceStrength * deltaTime);
+              particle.addForce(pushForce, deltaTime);
+              
+              // Gentler displacement force
+              const displacementForce = collisionNormal.clone().multiplyScalar(-2.0 * deltaTime);
+              particle.addForce(displacementForce, deltaTime);
+            }
+            
+            // More velocity reduction for bouncing
+            ball.velocity.multiplyScalar(0.75);
           }
           
           if (clothParams.enableBallColorChange) {
@@ -239,7 +292,7 @@ export class BallSystem {
   }
 
   private breakConstraints(collisionPoint: Vector3, constraints: Constraint[], deltaTime: number): void {
-    const breakRadius = clothParams.holeCreationRadius;
+    const breakRadius = clothParams.holeCreationRadius * 1.2; // Slightly larger break radius for projectiles
     const brokenConstraints = [];
     
     for (const constraint of constraints) {
@@ -249,12 +302,13 @@ export class BallSystem {
       const distanceToImpact = constraintCenter.distanceTo(collisionPoint);
       
       if (distanceToImpact < breakRadius) {
-        const breakThreshold = constraint.reinforced 
-          ? clothParams.ballBreakThreshold * 1.3  // Moderate resistance for reinforced
-          : clothParams.ballBreakThreshold; // Normal resistance for regular constraints
+        // More aggressive breaking for penetrating projectiles
+        const distanceFactor = 1 - (distanceToImpact / breakRadius);
         
-        const breakChance = Math.max(0, 1 - (distanceToImpact / breakRadius));
-        if (breakChance > breakThreshold) {
+        // Break constraints more easily, especially closer to impact point
+        const breakThreshold = constraint.reinforced ? 0.4 : 0.2; // Lower thresholds
+        
+        if (distanceFactor > breakThreshold) {
           constraint.active = false;
           brokenConstraints.push(constraint);
         }
@@ -308,6 +362,31 @@ export class BallSystem {
         constraint.p2.addForce(force, deltaTime);
       }
     }
+  }
+
+  private findHighTensionConstraints(collisionPoint: Vector3, constraints: Constraint[]): Constraint[] {
+    const checkRadius = clothParams.holeCreationRadius;
+    const highTensionConstraints: Constraint[] = [];
+    
+    for (const constraint of constraints) {
+      if (!constraint.active) continue;
+      
+      const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
+      const distanceToImpact = constraintCenter.distanceTo(collisionPoint);
+      
+      if (distanceToImpact < checkRadius) {
+        // Check if constraint is under high tension
+        const tensionThreshold = constraint.reinforced 
+          ? clothParams.breakingTension * clothParams.reinforcementStrength * 0.5  // 50% of breaking tension
+          : clothParams.breakingTension * 0.5; // 50% of breaking tension for regular constraints
+        
+        if (constraint.tension > tensionThreshold) {
+          highTensionConstraints.push(constraint);
+        }
+      }
+    }
+    
+    return highTensionConstraints;
   }
 
   getBalls(): Ball[] {
