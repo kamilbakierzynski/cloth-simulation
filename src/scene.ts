@@ -44,6 +44,8 @@ const clothParams = {
   reinforcementStrength: 6, // How much stronger reinforced areas are
   showTensionColors: true, // Enable/disable tension-based coloring
   enableTensionBreaking: true, // Enable/disable automatic tension breaking
+  ballImpactStrength: 1.2, // Increased from 0.8 for stronger impact
+  ballBreakThreshold: 0.1, // Reduced from 0.15 to break easier
 };
 
 // Scissors mode
@@ -54,8 +56,6 @@ let raycaster: Raycaster;
 
 // Ball interaction mode
 let ballMode = false;
-let heldBall: any = null; // Ball being held by cursor
-let holdOffset = new Vector3(); // Offset from mouse to ball center
 
 // Global function for cutting cloth
 function cutClothAtMouse() {
@@ -71,30 +71,8 @@ function createBallAtMouse() {
   }
 }
 
-// Global function for updating held ball position
-function updateHeldBallPosition() {
-  if ((window as any).updateHeldBallPositionInternal) {
-    (window as any).updateHeldBallPositionInternal();
-  }
-}
-
-// Global function for releasing held ball
-function releaseHeldBall() {
-  if ((window as any).releaseHeldBallInternal) {
-    (window as any).releaseHeldBallInternal();
-  }
-}
-
-// Global function for releasing held ball (alternative name for GUI)
-function releaseHeldBallGlobal() {
-  releaseHeldBall();
-}
-
 init();
 animate();
-
-// Expose global ball release function
-(window as any).releaseHeldBallGlobal = releaseHeldBallGlobal;
 
 function init() {
   // ===== 🖼️ CANVAS, RENDERER, & SCENE =====
@@ -158,9 +136,6 @@ function init() {
       
       if (scissorsMode && isMouseDown) {
         cutClothAtMouse();
-      } else if (ballMode && heldBall) {
-        // Move held ball to follow cursor
-        updateHeldBallPosition();
       }
     });
 
@@ -173,16 +148,8 @@ function init() {
           }
           cutClothAtMouse();
         } else if (ballMode) {
-          if (heldBall) {
-            // Release the held ball
-            releaseHeldBall();
-          } else {
-            // Create and hold a new ball
-            if (cameraControls.enabled) {
-              cameraControls.enabled = false; // Disable orbit controls while holding ball
-            }
-            createBallAtMouse();
-          }
+          // Fire a projectile towards the clicked position on cloth
+          createBallAtMouse();
         }
       }
     });
@@ -190,8 +157,8 @@ function init() {
     canvas.addEventListener('mouseup', (event) => {
       if (event.button === 0) { // Left mouse button
         isMouseDown = false;
-        // Only re-enable controls if not holding a ball and controls were enabled in GUI
-        if (!heldBall && !scissorsMode) {
+        // Re-enable controls if not in scissors mode
+        if (!scissorsMode) {
           // Check if controls should be enabled (based on GUI setting)
           const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
           if (enableControls && enableControls.getValue()) {
@@ -203,8 +170,8 @@ function init() {
 
     canvas.addEventListener('mouseleave', () => {
       isMouseDown = false;
-      // Only re-enable controls if not holding a ball and controls were enabled in GUI
-      if (!heldBall && !scissorsMode) {
+      // Re-enable controls if not in scissors mode
+      if (!scissorsMode) {
         // Check if controls should be enabled (based on GUI setting)
         const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
         if (enableControls && enableControls.getValue()) {
@@ -273,6 +240,18 @@ function init() {
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
+    clothFolder
+      .add(clothParams, 'ballImpactStrength', 0.1, 2.0, 0.1)
+      .name('Ball Impact Strength')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    clothFolder
+      .add(clothParams, 'ballBreakThreshold', 0.05, 0.5, 0.01)
+      .name('Ball Break Threshold')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -287,12 +266,8 @@ function init() {
       if (value) {
         scissorsMode = false; // Disable scissors mode when ball is enabled
         // Change cursor when ball mode is active
-        canvas.style.cursor = 'pointer';
+        canvas.style.cursor = 'crosshair';
       } else {
-        // Release any held ball when ball mode is disabled
-        if ((window as any).releaseHeldBallGlobal) {
-          (window as any).releaseHeldBallGlobal();
-        }
         canvas.style.cursor = 'default';
         // Check if controls should be enabled (based on GUI setting)
         const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
@@ -357,7 +332,11 @@ function init() {
         this.original = this.position.clone();
       }
       addForce(force: Vector3) {
-        if (!this.pinned) this.position.add(force);
+        if (!this.pinned) {
+          this.position.add(force);
+          // Add momentum to previous position for more realistic physics
+          this.previous.sub(force.clone().multiplyScalar(0.1));
+        }
       }
       integrate() {
         if (this.pinned) return;
@@ -447,9 +426,9 @@ function init() {
       const ball: Ball = {
         position: position.clone(),
         velocity: new Vector3(0, 0, 0),
-        radius: 0.1,
+        radius: 0.08, // Reduced from 0.15 to make smaller
         mesh: new Mesh(
-          new SphereGeometry(0.1, 16, 16),
+          new SphereGeometry(0.08, 16, 16), // Smaller size
           new MeshBasicMaterial({ color: 0xff4444 })
         )
       };
@@ -461,8 +440,8 @@ function init() {
 
     function updateBalls() {
       for (const ball of balls) {
-        // Skip physics for held ball
-        if (ball === heldBall) continue;
+        // Store previous position for swept collision detection
+        const prevPosition = ball.position.clone();
         
         // Apply gravity
         ball.velocity.y -= 0.001;
@@ -477,56 +456,156 @@ function init() {
           ball.velocity.y *= -0.8; // Bounce with energy loss
         }
         
-        // Check collision with cloth particles
-        for (let y = 0; y < segmentsY; y++) {
-          for (let x = 0; x < segmentsX; x++) {
-            const particle = particles[y][x];
-            const distance = ball.position.distanceTo(particle.position);
-            
-            if (distance < ball.radius + 0.02) { // 0.02 is particle "radius"
-              // Calculate collision response
-              const collisionNormal = particle.position.clone().sub(ball.position).normalize();
-              const separation = ball.radius + 0.02 - distance;
+        // Advanced collision detection with cloth particles
+        let hasCollided = false;
+        const ballMovement = ball.position.clone().sub(prevPosition);
+        const movementLength = ballMovement.length();
+        
+        if (movementLength > 0) {
+          const movementDirection = ballMovement.clone().normalize();
+          
+          // Swept sphere collision detection
+          for (let y = 0; y < segmentsY && !hasCollided; y++) {
+            for (let x = 0; x < segmentsX && !hasCollided; x++) {
+              const particle = particles[y][x];
               
-              // Separate ball and particle
-              ball.position.sub(collisionNormal.clone().multiplyScalar(separation * 0.5));
-              if (!particle.pinned) {
-                particle.position.add(collisionNormal.clone().multiplyScalar(separation * 0.5));
+              // Calculate collision using swept sphere method
+              const particleToStart = prevPosition.clone().sub(particle.position);
+              const a = ballMovement.dot(ballMovement);
+              const b = 2 * ballMovement.dot(particleToStart);
+              const c = particleToStart.dot(particleToStart) - Math.pow(ball.radius + 0.05, 2);
+              
+              const discriminant = b * b - 4 * a * c;
+              
+              if (discriminant >= 0 && a !== 0) {
+                const t1 = (-b - Math.sqrt(discriminant)) / (2 * a);
+                const t2 = (-b + Math.sqrt(discriminant)) / (2 * a);
                 
-                // Apply impulse to particle
-                const impulse = ball.velocity.clone().multiplyScalar(0.1);
-                particle.addForce(impulse);
+                // Check if collision occurs within this frame's movement
+                const t = Math.min(t1, t2);
+                if (t >= 0 && t <= 1) {
+                  // Collision detected - calculate exact collision point
+                  const collisionPoint = prevPosition.clone().add(ballMovement.clone().multiplyScalar(t));
+                  const collisionNormal = collisionPoint.clone().sub(particle.position).normalize();
+                  
+                  // Calculate impact force
+                  const impactForce = ball.velocity.length();
+                  
+                  // Position ball at collision point with separation
+                  const separation = ball.radius + 0.05;
+                  ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
+                  
+                  if (!particle.pinned) {
+                    // Apply stronger impulse for more dramatic effect
+                    const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength);
+                    particle.addForce(impulse);
+                    
+                    // Enhanced area-of-effect impact
+                    const forceRadius = 0.4; // Increased radius
+                    const maxNeighbors = 3; // Increased range
+                    
+                    for (let ny = Math.max(0, y - maxNeighbors); ny < Math.min(segmentsY, y + maxNeighbors + 1); ny++) {
+                      for (let nx = Math.max(0, x - maxNeighbors); nx < Math.min(segmentsX, x + maxNeighbors + 1); nx++) {
+                        if (ny === y && nx === x) continue;
+                        
+                        const nearbyParticle = particles[ny][nx];
+                        if (nearbyParticle.pinned) continue;
+                        
+                        const nearbyDistance = particle.position.distanceTo(nearbyParticle.position);
+                        if (nearbyDistance < forceRadius) {
+                          const falloff = Math.pow(1 - (nearbyDistance / forceRadius), 2); // Quadratic falloff
+                          const nearbyImpulse = impulse.clone().multiplyScalar(falloff * 0.4);
+                          nearbyParticle.addForce(nearbyImpulse);
+                        }
+                      }
+                    }
+                    
+                    // Enhanced constraint breaking with cascading effect
+                    if (impactForce > clothParams.ballBreakThreshold) {
+                      const breakRadius = 0.3; // Radius for constraint breaking
+                      
+                      for (const constraint of constraints) {
+                        if (!constraint.active) continue;
+                        
+                        // Check if constraint is within break radius
+                        const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
+                        const distanceToImpact = constraintCenter.distanceTo(particle.position);
+                        
+                        if (distanceToImpact < breakRadius) {
+                          const breakThreshold = constraint.reinforced 
+                            ? clothParams.ballBreakThreshold * 1.5 
+                            : clothParams.ballBreakThreshold;
+                          
+                          // Higher chance to break constraints closer to impact
+                          const breakChance = 1 - (distanceToImpact / breakRadius);
+                          const effectiveImpact = impactForce * breakChance;
+                          
+                          if (effectiveImpact > breakThreshold) {
+                            constraint.active = false;
+                            
+                            // Add dramatic particle displacement
+                            if (!constraint.p1.pinned) {
+                              const randomForce1 = new Vector3(
+                                (Math.random() - 0.5) * 0.15,
+                                (Math.random() - 0.5) * 0.15,
+                                (Math.random() - 0.5) * 0.15
+                              );
+                              constraint.p1.addForce(randomForce1);
+                            }
+                            
+                            if (!constraint.p2.pinned) {
+                              const randomForce2 = new Vector3(
+                                (Math.random() - 0.5) * 0.15,
+                                (Math.random() - 0.5) * 0.15,
+                                (Math.random() - 0.5) * 0.15
+                              );
+                              constraint.p2.addForce(randomForce2);
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                  
+                  // Reflect ball velocity with proper physics
+                  const velocityDotNormal = ball.velocity.dot(collisionNormal);
+                  ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
+                  ball.velocity.multiplyScalar(0.7); // Energy loss
+                  
+                  // Visual feedback
+                  (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on strong impact
+                  setTimeout(() => {
+                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
+                  }, 150);
+                  
+                  hasCollided = true;
+                  break;
+                }
               }
               
-              // Reflect ball velocity
-              ball.velocity.reflect(collisionNormal).multiplyScalar(0.8);
-              ball.mesh.position.copy(ball.position);
+              // Fallback: Simple distance-based collision for very close particles
+              const currentDistance = ball.position.distanceTo(particle.position);
+              if (!hasCollided && currentDistance < ball.radius + 0.03) {
+                const collisionNormal = ball.position.clone().sub(particle.position).normalize();
+                const separation = ball.radius + 0.03 - currentDistance;
+                
+                ball.position.add(collisionNormal.clone().multiplyScalar(separation));
+                
+                if (!particle.pinned) {
+                  const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.5);
+                  particle.addForce(impulse);
+                }
+                
+                ball.velocity.reflect(collisionNormal).multiplyScalar(0.6);
+                hasCollided = true;
+                break;
+              }
             }
           }
         }
-      }
-      
-      // Update held ball collision with cloth (but no physics)
-      if (heldBall) {
-        for (let y = 0; y < segmentsY; y++) {
-          for (let x = 0; x < segmentsX; x++) {
-            const particle = particles[y][x];
-            const distance = heldBall.position.distanceTo(particle.position);
-            
-            if (distance < heldBall.radius + 0.02) {
-              // Only push particles away from held ball
-              const collisionNormal = particle.position.clone().sub(heldBall.position).normalize();
-              const separation = heldBall.radius + 0.02 - distance;
-              
-              if (!particle.pinned) {
-                particle.position.add(collisionNormal.clone().multiplyScalar(separation));
-                // Apply small force to make it more interactive
-                const force = collisionNormal.clone().multiplyScalar(0.01);
-                particle.addForce(force);
-              }
-            }
-          }
-        }
+        
+        // Update mesh position after all collision handling
+        ball.mesh.position.copy(ball.position);
       }
     }
 
@@ -670,70 +749,61 @@ function init() {
       }
     }
 
-    // Ball creation function
+    // Ball creation function - fires projectile from camera towards clicked position
     function createBallAtMouseInternal() {
+      // First, raycast to find the clicked position on the cloth
       const mouseVector = new Vector2(mouse.x, mouse.y);
       raycaster.setFromCamera(mouseVector, camera);
       
-      // Create ball at a position in front of the camera
-      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const ballPosition = camera.position.clone().add(cameraDirection.multiplyScalar(2));
+      // Find the closest cloth particle to the ray
+      let closestParticle: Particle | null = null;
+      let closestDistance = Infinity;
+      let targetPosition = new Vector3();
       
-      const ball = createBall(ballPosition);
-      
-      // Hold the ball immediately after creation
-      heldBall = ball;
-      holdOffset.set(0, 0, 0); // No offset needed for new balls
-      
-      // Set ball color to indicate it's being held
-      (ball.mesh.material as MeshBasicMaterial).color.setHex(0x44ff44); // Green when held
-    }
-    
-    // Update held ball position to follow mouse
-    function updateHeldBallPositionInternal() {
-      if (!heldBall) return;
-      
-      const mouseVector = new Vector2(mouse.x, mouse.y);
-      raycaster.setFromCamera(mouseVector, camera);
-      
-      // Project mouse position to 3D space at a fixed distance from camera
-      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const newPosition = camera.position.clone().add(cameraDirection.multiplyScalar(2));
-      
-      // Add mouse offset
-      const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-      
-      newPosition.add(right.multiplyScalar(mouse.x * 2));
-      newPosition.add(up.multiplyScalar(mouse.y * 2));
-      
-      heldBall.position.copy(newPosition);
-      heldBall.mesh.position.copy(newPosition);
-      
-      // Reset velocity while holding
-      heldBall.velocity.set(0, 0, 0);
-    }
-    
-    // Release held ball
-    function releaseHeldBallInternal() {
-      if (!heldBall) return;
-      
-      // Change color back to normal
-      (heldBall.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red when released
-      
-      // Give ball some initial velocity based on camera direction
-      const cameraDirection = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      heldBall.velocity.copy(cameraDirection.multiplyScalar(0.05));
-      
-      heldBall = null;
-      
-      // Check if controls should be enabled (based on GUI setting)
-      const enableControls = gui.controllers.find(c => c.property === 'enabled' && c.object === cameraControls);
-      if (enableControls && enableControls.getValue()) {
-        cameraControls.enabled = true;
+      // Check all particles for intersection
+      for (let y = 0; y < segmentsY; y++) {
+        for (let x = 0; x < segmentsX; x++) {
+          const particle = particles[y][x];
+          const distance = raycaster.ray.distanceToPoint(particle.position);
+          
+          if (distance < closestDistance && distance < 0.2) { // Within reasonable range
+            closestDistance = distance;
+            closestParticle = particle;
+            // Get the closest point on the ray to this particle
+            raycaster.ray.closestPointToPoint(particle.position, targetPosition);
+          }
+        }
       }
+      
+      // If no particle was found, use a default target position along the ray
+      if (!closestParticle) {
+        // Project the ray to a reasonable distance to create target position
+        const rayDistance = 5.0; // Distance along the ray
+        targetPosition = raycaster.ray.origin.clone().add(
+          raycaster.ray.direction.clone().multiplyScalar(rayDistance)
+        );
+      }
+      
+      // Calculate launch position from far behind the camera
+      // Use camera's world direction to ensure proper trajectory
+      const cameraDirection = new Vector3();
+      camera.getWorldDirection(cameraDirection);
+      
+      // Launch from much further behind to ensure proper trajectory
+      const launchDistance = 3.0; // Increased distance
+      const launchPosition = camera.position.clone().sub(cameraDirection.multiplyScalar(launchDistance));
+      
+      // Create the projectile ball
+      const ball = createBall(launchPosition);
+      
+      // Calculate velocity towards target using proper direction
+      const direction = targetPosition.clone().sub(launchPosition).normalize();
+      const launchSpeed = 0.6; // Slightly increased speed to compensate for longer distance
+      ball.velocity.copy(direction.multiplyScalar(launchSpeed));
+      
+      // Set projectile color to indicate it's a fired projectile
+      (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff); // Blue for projectiles
     }
-
     // Clear balls function
     function clearBallsInternal() {
       for (const ball of balls) {
@@ -747,8 +817,6 @@ function init() {
     (window as any).clothMesh = clothMesh;
     (window as any).cutClothAtMouseInternal = cutClothAtMouseInternal;
     (window as any).createBallAtMouseInternal = createBallAtMouseInternal;
-    (window as any).updateHeldBallPositionInternal = updateHeldBallPositionInternal;
-    (window as any).releaseHeldBallInternal = releaseHeldBallInternal;
     (window as any).clearBallsInternal = clearBallsInternal;
   }
 
