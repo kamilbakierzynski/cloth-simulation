@@ -150,21 +150,24 @@ export class ClothSimulation {
       return isReinforced ? new Color(0.9, 0.9, 1.0) : new Color(0.8, 0.8, 0.8);
     }
     
-    // Normalize tension to 0-1 range, but require higher tension for red
-    const normalizedTension = Math.min(tension, 1.0) / 1.0; // increased from 0.5 to 1.0
+    // Calculate breaking tension threshold for this constraint
+    const breakingTension = isReinforced 
+      ? clothParams.breakingTension * clothParams.reinforcementStrength 
+      : clothParams.breakingTension;
+    
+    // Calculate tension as percentage of breaking tension
+    const tensionPercentage = tension / breakingTension;
     
     let color: Color;
-    if (normalizedTension < 0.3) {
-      // Green to yellow (low tension)
-      color = new Color(normalizedTension * 3.33, 1, 0);
-    } else if (normalizedTension < 0.7) {
-      // Yellow to orange (medium tension)
-      const t = (normalizedTension - 0.3) / 0.4;
-      color = new Color(1, 1 - t * 0.5, 0);
+    if (tensionPercentage < 0.1) {
+      // Green: <10% of breaking tension (very safe)
+      color = new Color(0, 1, 0);
+    } else if (tensionPercentage < 0.3) {
+      // Yellow: 10-30% of breaking tension (moderate tension)
+      color = new Color(1, 1, 0);
     } else {
-      // Orange to red (high tension)
-      const t = (normalizedTension - 0.7) / 0.3;
-      color = new Color(1, 0.5 - t * 0.5, 0);
+      // Red: 30%+ of breaking tension (high tension)
+      color = new Color(1, 0, 0);
     }
     
     if (isReinforced) {
