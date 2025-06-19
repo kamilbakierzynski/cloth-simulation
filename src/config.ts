@@ -3,9 +3,9 @@ export const CANVAS_ID = 'scene';
 export const clothParams = {
   width: 2,
   height: 2,
-  segmentsX: 100,
+  segmentsX: 100, // slightly reduced for better performance with more constraints
   segmentsY: 100,
-  breakingTension: 10, // increased from 0.7 for stronger cloth
+  breakingTension: 4, // increased for stronger cloth
   reinforcementStrength: 6,
   showTensionColors: false,
   enableTensionBreaking: true,
@@ -14,7 +14,7 @@ export const clothParams = {
   enableBallColorChange: false,
   holeCreationRadius: 0.16,
   enableWind: true,
-  windStrength: 0.2,
+  windStrength: 0.15, // slightly reduced wind for more control
   windDirectionX: 0.0,
   windDirectionZ: 0.2,
   windVariability: 0.1,

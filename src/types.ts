@@ -17,6 +17,7 @@ export interface Constraint {
   active: boolean;
   tension: number;
   reinforced: boolean;
+  type?: 'structural' | 'shear' | 'bending';
 }
 
 export interface Particle {
