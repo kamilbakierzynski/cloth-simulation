@@ -292,23 +292,64 @@ export class BallSystem {
   }
 
   private breakConstraints(collisionPoint: Vector3, constraints: Constraint[], deltaTime: number): void {
-    const breakRadius = clothParams.holeCreationRadius * 1.2; // Slightly larger break radius for projectiles
+    const baseBreakRadius = clothParams.holeCreationRadius;
     const brokenConstraints = [];
     
+    // Multi-pass breaking for different constraint types to ensure complete holes
+    const breakPasses = [
+      { radius: baseBreakRadius * 2.0, threshold: 0.0, types: ['structural'] }, // Largest radius for structural
+      { radius: baseBreakRadius * 1.8, threshold: 0.1, types: ['shear'] },     // Medium radius for shear
+      { radius: baseBreakRadius * 1.5, threshold: 0.2, types: ['bending'] }    // Smaller radius for bending
+    ];
+    
+    for (const pass of breakPasses) {
+      for (const constraint of constraints) {
+        if (!constraint.active) continue;
+        
+        // Skip if constraint type doesn't match this pass
+        if (pass.types.length > 0 && !pass.types.includes(constraint.type || 'structural')) {
+          continue;
+        }
+        
+        const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
+        const distanceToImpact = constraintCenter.distanceTo(collisionPoint);
+        
+        if (distanceToImpact < pass.radius) {
+          const distanceFactor = 1 - (distanceToImpact / pass.radius);
+          
+          // Use pass-specific threshold, with extra consideration for reinforcement
+          const adjustedThreshold = constraint.reinforced ? pass.threshold + 0.1 : pass.threshold;
+          
+          if (distanceFactor > adjustedThreshold) {
+            constraint.active = false;
+            brokenConstraints.push(constraint);
+          }
+        }
+      }
+    }
+    
+    // Additional pass to ensure no isolated constraint islands remain
+    // This helps prevent small holes by breaking constraints that are surrounded by broken ones
     for (const constraint of constraints) {
       if (!constraint.active) continue;
       
       const constraintCenter = constraint.p1.position.clone().add(constraint.p2.position).multiplyScalar(0.5);
       const distanceToImpact = constraintCenter.distanceTo(collisionPoint);
       
-      if (distanceToImpact < breakRadius) {
-        // More aggressive breaking for penetrating projectiles
-        const distanceFactor = 1 - (distanceToImpact / breakRadius);
+      if (distanceToImpact < baseBreakRadius * 1.2) {
+        // Count nearby broken constraints
+        let nearbyBrokenCount = 0;
+        const checkRadius = 0.1; // Small radius to check immediate neighbors
         
-        // Break constraints more easily, especially closer to impact point
-        const breakThreshold = constraint.reinforced ? 0.4 : 0.2; // Lower thresholds
+        for (const brokenConstraint of brokenConstraints) {
+          const brokenCenter = brokenConstraint.p1.position.clone().add(brokenConstraint.p2.position).multiplyScalar(0.5);
+          if (constraintCenter.distanceTo(brokenCenter) < checkRadius) {
+            nearbyBrokenCount++;
+          }
+        }
         
-        if (distanceFactor > breakThreshold) {
+        // If many nearby constraints are broken, break this one too
+        if (nearbyBrokenCount >= 2) {
           constraint.active = false;
           brokenConstraints.push(constraint);
         }

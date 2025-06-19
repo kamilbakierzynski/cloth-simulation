@@ -12,7 +12,7 @@ export const clothParams = {
   ballImpactStrength: 0.8, // Reduced impact strength
   ballBreakThreshold: 15.0, // Much higher threshold to prevent easy tearing
   enableBallColorChange: false,
-  holeCreationRadius: 0.08, // Smaller holes for cleaner breaks
+  holeCreationRadius: 0.15, // Larger holes to ensure balls can pass through reliably
   enableWind: true, // Disabled wind to stop rippling
   windStrength: 2, // Set to zero to eliminate wind effects
   windDirectionX: 0.0,
