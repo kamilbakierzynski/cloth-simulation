@@ -1,4 +1,3 @@
-// Interaction handling for mouse input and controls
 import { Vector2, Vector3, Raycaster, PerspectiveCamera } from 'three';
 import { ClothSimulation } from './cloth';
 import { ballConfig } from './config';
@@ -70,13 +69,11 @@ export class InteractionHandler {
     const mouseVector = new Vector2(this.mouse.x, this.mouse.y);
     this.raycaster.setFromCamera(mouseVector, this.camera);
     
-    // Find target position for ball
     const particles = this.clothSimulation.getParticles();
     let closestParticle = null;
     let closestDistance = Infinity;
     let targetPosition = new Vector3();
     
-    // Check all particles for intersection
     for (let y = 0; y < particles.length; y++) {
       for (let x = 0; x < particles[y].length; x++) {
         const particle = particles[y][x];
@@ -90,7 +87,6 @@ export class InteractionHandler {
       }
     }
     
-    // If no particle found, use default target
     if (!closestParticle) {
       const rayDistance = 5.0;
       targetPosition = this.raycaster.ray.origin.clone().add(
@@ -98,19 +94,16 @@ export class InteractionHandler {
       );
     }
     
-    // Calculate launch position
     const cameraDirection = new Vector3();
     this.camera.getWorldDirection(cameraDirection);
     
     const launchDistance = 3.0;
     const launchPosition = this.camera.position.clone().sub(cameraDirection.multiplyScalar(launchDistance));
     
-    // Calculate velocity
     const direction = targetPosition.clone().sub(launchPosition).normalize();
-    const launchSpeed = ballConfig.ballSpeed; // Use configurable speed
+    const launchSpeed = ballConfig.ballSpeed;
     const velocity = direction.multiplyScalar(launchSpeed);
     
-    // Create ball with velocity
     this.clothSimulation.createBallAtPosition(launchPosition, velocity);
   }
 

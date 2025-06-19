@@ -1,4 +1,3 @@
-// Ground plane management
 import { Mesh, PlaneGeometry, MeshBasicMaterial, DoubleSide, Scene } from 'three';
 import { clothParams } from './config';
 
@@ -11,7 +10,6 @@ export class GroundPlane {
   }
 
   create(): Mesh {
-    // Remove existing ground plane if it exists
     if (this.groundPlane) {
       this.scene.remove(this.groundPlane);
     }
@@ -25,7 +23,7 @@ export class GroundPlane {
     });
     
     this.groundPlane = new Mesh(groundGeometry, groundMaterial);
-    this.groundPlane.rotation.x = -Math.PI / 2; // Rotate to be horizontal
+    this.groundPlane.rotation.x = -Math.PI / 2;
     this.groundPlane.position.y = clothParams.groundHeight;
     this.groundPlane.name = 'groundPlane';
     this.scene.add(this.groundPlane);

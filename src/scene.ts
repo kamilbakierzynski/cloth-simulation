@@ -1,5 +1,4 @@
 import {
-  LoadingManager,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -17,7 +16,6 @@ import './style.css';
 let canvas: HTMLElement;
 let renderer: WebGLRenderer;
 let scene: Scene;
-let loadingManager: LoadingManager;
 let camera: PerspectiveCamera;
 let cameraControls: OrbitControls;
 let stats: Stats;
@@ -37,15 +35,6 @@ function init(): void {
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.setClearColor(0x000000, 1);
   scene = new Scene();
-
-  loadingManager = new LoadingManager();
-  loadingManager.onStart = () => console.log('loading started');
-  loadingManager.onProgress = (url, loaded, total) => {
-    console.log('loading in progress:');
-    console.log(`${url} -> ${loaded} / ${total}`);
-  };
-  loadingManager.onLoad = () => console.log('loaded!');
-  loadingManager.onError = () => console.log('❌ error while loading');
 
   camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
   camera.position.set(1.5, 2, 2);

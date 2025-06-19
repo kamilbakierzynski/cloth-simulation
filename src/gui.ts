@@ -1,4 +1,3 @@
-// GUI setup and controls
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clothParams, ballConfig } from './config';
@@ -15,7 +14,7 @@ export class GUIManager {
     this.clothSimulation = clothSimulation;
     this.interactionHandler = interactionHandler;
     this.cameraControls = cameraControls;
-    this.gui = new GUI({ title: '🐞 Debug GUI', width: 300 });
+    this.gui = new GUI({ title: '🐞 Config', width: 300 });
     this.setupGUI();
   }
 
@@ -160,19 +159,17 @@ export class GUIManager {
     
     interactionFolder
       .add({ clearBalls: () => this.clothSimulation.clearBalls() }, 'clearBalls')
-      .name('Clear Balls');
+      .name('REMOVE BALLS');
     
     interactionFolder.open();
   }
 
   private setupPersistence(): void {
-    // Persist GUI state in local storage
     this.gui.onFinishChange(() => {
       const guiState = this.gui.save();
       localStorage.setItem('guiState', JSON.stringify(guiState));
     });
 
-    // Load GUI state if available
     const guiState = localStorage.getItem('guiState');
     if (guiState) {
       this.gui.load(JSON.parse(guiState));
