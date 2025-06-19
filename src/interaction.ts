@@ -94,12 +94,17 @@ export class InteractionHandler {
       );
     }
     
-    const cameraDirection = new Vector3();
-    this.camera.getWorldDirection(cameraDirection);
+    // Calculate launch position perpendicular to cloth
+    // The cloth is positioned at Y=3.0, spanning from X=-1 to X=1 and Z=-1 to Z=1
+    // Position the shooter behind the cloth (positive Z direction)
+    const launchDistance = 2.5;  // Distance from cloth plane
+    const launchPosition = new Vector3(
+      targetPosition.x,  // Same X as target for direct hit
+      targetPosition.y,  // Same Y as target for direct hit  
+      targetPosition.z + launchDistance  // Position behind cloth
+    );
     
-    const launchDistance = 3.0;
-    const launchPosition = this.camera.position.clone().sub(cameraDirection.multiplyScalar(launchDistance));
-    
+    // Calculate direction from launch position to target (perpendicular to cloth)
     const direction = targetPosition.clone().sub(launchPosition).normalize();
     const launchSpeed = ballConfig.ballSpeed;
     const velocity = direction.multiplyScalar(launchSpeed);
