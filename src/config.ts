@@ -29,7 +29,7 @@ export const ballConfig = {
   maxBalls: 10,
   defaultRadius: 0.08,
   frameCooldown: 5,
-  ballSpeed: 0.3,
+  ballSpeed: 15,
 };
 
 export const physicsConfig = {
