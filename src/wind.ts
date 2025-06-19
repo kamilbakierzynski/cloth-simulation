@@ -16,14 +16,16 @@ export class WindSimulation {
     this.currentWindMultiplier = 0;
   }
 
-  update(): void {
-    this.windTime += 0.016; // Assuming 60fps
-    this.windPhaseTimer += 0.016;
+  update(deltaTime: number = 0.016): void {
+    this.windTime += deltaTime;
+    this.windPhaseTimer += deltaTime;
     
     // Wind phase management for realistic wind patterns
     switch (this.windPhase) {
       case 'calm':
-        this.currentWindMultiplier = Math.max(0, this.currentWindMultiplier - 0.01);
+        // Frame-rate independent decay (0.01 per frame at 60fps = 0.6 per second)
+        const decayRate = 0.6; // per second
+        this.currentWindMultiplier = Math.max(0, this.currentWindMultiplier - decayRate * deltaTime);
         if (this.windPhaseTimer > 1.0 + Math.random() * 2.0) {
           if (clothParams.windGusts && Math.random() < 0.7) {
             this.windPhase = 'building';

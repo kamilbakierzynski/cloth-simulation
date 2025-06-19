@@ -23,6 +23,8 @@ let stats: Stats;
 let clothSimulation: ClothSimulation;
 let interactionHandler: InteractionHandler;
 
+let lastTime = 0;
+
 init();
 animate();
 
@@ -57,8 +59,14 @@ function init(): void {
   new GUIManager(clothSimulation, interactionHandler, cameraControls);
 }
 
-function animate(): void {
+function animate(currentTime: number = 0): void {
   requestAnimationFrame(animate);
+
+  const deltaTime = currentTime - lastTime;
+  lastTime = currentTime;
+  
+  // Convert from milliseconds to seconds and clamp to reasonable range
+  const dt = Math.min(deltaTime / 1000, 0.033); // Max 33ms (30fps minimum)
 
   stats.begin();
 
@@ -70,7 +78,7 @@ function animate(): void {
 
   cameraControls.update();
 
-  clothSimulation.update();
+  clothSimulation.update(dt);
 
   renderer.render(scene, camera);
   
