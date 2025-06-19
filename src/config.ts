@@ -34,7 +34,9 @@ export const ballConfig = {
 
 export const physicsConfig = {
   gravity: 0.06, // per second - reduced from 0.08 for gentler motion
-  damping: 0.6, // per second - increased damping for smoother movement
-  constraintIterations: 5,
-  constraintCorrectionFactor: 0.8,
+  damping: 0.3, // per second - reduced damping for more cloth-like behavior
+  constraintIterations: 8, // increased iterations for better constraint satisfaction
+  constraintCorrectionFactor: 0.9, // higher correction factor for stiffer cloth
+  shearStiffness: 0.7, // stiffness for diagonal constraints
+  bendingStiffness: 0.4, // stiffness for bending resistance
 };
