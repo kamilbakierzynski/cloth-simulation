@@ -67,7 +67,6 @@ export class BallSystem {
     
     // Update position with velocity integration
     ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime));
-    ball.mesh.position.copy(ball.position);
     
     // Ground collision (simple)
     if (ball.position.y < 0.5) {
@@ -145,7 +144,7 @@ export class BallSystem {
   private processCollision(ball: Ball, particle: Particle, collisionData: any, canCreateHole: boolean, constraints: Constraint[], deltaTime: number): void {
     const { t, x, y, ballMovement, prevPosition } = collisionData;
     
-    // Calculate exact collision point
+    // Calculate exact collision point and normal
     const collisionPoint = prevPosition.clone().add(ballMovement.clone().multiplyScalar(t));
     const collisionNormal = collisionPoint.clone().sub(particle.position).normalize();
     
@@ -174,9 +173,12 @@ export class BallSystem {
     }
     
     // Only reflect if we didn't break through the cloth
-    // Position ball at collision point with separation
+    // Move ball to the collision point smoothly instead of teleporting
+    ball.position.copy(collisionPoint);
+    
+    // Push ball away from particle by separation distance along collision normal
     const separation = ball.radius + 0.05;
-    ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
+    ball.position.add(collisionNormal.multiplyScalar(separation));
     
     // Reflect ball velocity
     const velocityDotNormal = ball.velocity.dot(collisionNormal);

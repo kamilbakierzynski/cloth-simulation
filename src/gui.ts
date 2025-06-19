@@ -154,7 +154,7 @@ export class GUIManager {
       });
     
     interactionFolder
-      .add(ballConfig, 'ballSpeed', 0.1, 2.0, 0.1)
+      .add(ballConfig, 'ballSpeed', 1, 30.0, 1)
       .name('Ball Speed');
     
     interactionFolder
