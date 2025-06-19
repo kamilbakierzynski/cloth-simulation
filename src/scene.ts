@@ -7,7 +7,9 @@ import {
   LoadingManager,
   PCFSoftShadowMap,
   PerspectiveCamera,
+  Raycaster,
   Scene,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -35,6 +37,19 @@ const clothParams = {
   segmentsX: 50,
   segmentsY: 50,
 };
+
+// Scissors mode
+let scissorsMode = false;
+let isMouseDown = false;
+let mouse = { x: 0, y: 0 };
+let raycaster: Raycaster;
+
+// Global function for cutting cloth
+function cutClothAtMouse() {
+  if ((window as any).cutClothAtMouseInternal) {
+    (window as any).cutClothAtMouseInternal();
+  }
+}
 
 init();
 animate();
@@ -90,11 +105,43 @@ function init() {
         toggleFullScreen(canvas);
       }
     });
+
+    // Mouse events for scissors functionality
+    canvas.addEventListener('mousemove', (event) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      
+      if (scissorsMode && isMouseDown) {
+        cutClothAtMouse();
+      }
+    });
+
+    canvas.addEventListener('mousedown', (event) => {
+      if (event.button === 0 && scissorsMode) { // Left mouse button
+        isMouseDown = true;
+        cameraControls.enabled = false; // Disable orbit controls while cutting
+        cutClothAtMouse();
+      }
+    });
+
+    canvas.addEventListener('mouseup', (event) => {
+      if (event.button === 0) { // Left mouse button
+        isMouseDown = false;
+        cameraControls.enabled = true; // Re-enable orbit controls
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      isMouseDown = false;
+      cameraControls.enabled = true; // Re-enable orbit controls
+    });
   }
 
   // ===== 🪄 HELPERS =====
   {
-    // Helpers removed - no longer needed
+    // Initialize raycaster for scissors functionality
+    raycaster = new Raycaster();
   }
 
   // ===== 📈 STATS & CLOCK =====
@@ -126,6 +173,14 @@ function init() {
         createCloth();
       });
     clothFolder.open();
+
+    const interactionFolder = gui.addFolder('Interaction');
+    interactionFolder.add({ scissorsMode }, 'scissorsMode').name('Scissors Mode').onChange((value: boolean) => {
+      scissorsMode = value;
+      // Change cursor when scissors mode is active
+      canvas.style.cursor = value ? 'crosshair' : 'default';
+    });
+    interactionFolder.open();
 
     // persist GUI state in local storage on changes
     gui.onFinishChange(() => {
@@ -194,14 +249,31 @@ function init() {
     particles[0][0].pinned = true;
     particles[0][segmentsX - 1].pinned = true;
 
-    // Constraints
-    const constraints: [Particle, Particle, number][] = [];
+    // Constraints with active state for cutting
+    interface Constraint {
+      p1: Particle;
+      p2: Particle;
+      restDistance: number;
+      active: boolean;
+    }
+
+    const constraints: Constraint[] = [];
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         if (x < segmentsX - 1)
-          constraints.push([particles[y][x], particles[y][x + 1], restDistanceX]);
+          constraints.push({ 
+            p1: particles[y][x], 
+            p2: particles[y][x + 1], 
+            restDistance: restDistanceX, 
+            active: true 
+          });
         if (y < segmentsY - 1)
-          constraints.push([particles[y][x], particles[y + 1][x], restDistanceY]);
+          constraints.push({ 
+            p1: particles[y][x], 
+            p2: particles[y + 1][x], 
+            restDistance: restDistanceY, 
+            active: true 
+          });
       }
     }
 
@@ -214,12 +286,14 @@ function init() {
     scene.add(clothMesh);
 
     function satisfyConstraints() {
-      for (const [p1, p2, dist] of constraints) {
+      for (const constraint of constraints) {
+        if (!constraint.active) continue;
+        const { p1, p2, restDistance } = constraint;
         const diff = p2.position.clone().sub(p1.position);
         const currentDist = diff.length();
         if (currentDist === 0) continue;
         // Increased correction factor for more tension
-        const correction = diff.multiplyScalar(0.8 * (1 - dist / currentDist));
+        const correction = diff.multiplyScalar(0.8 * (1 - restDistance / currentDist));
         if (!p1.pinned) p1.position.add(correction);
         if (!p2.pinned) p2.position.sub(correction);
       }
@@ -242,25 +316,73 @@ function init() {
         }
       }
       clothGeometry.attributes.position.needsUpdate = true;
-      // Update line segments
+      // Update line segments - only show active constraints
       const lines: number[] = [];
-      for (let y = 0; y < segmentsY; y++) {
-        for (let x = 0; x < segmentsX; x++) {
-          if (x < segmentsX - 1) {
-            lines.push(y * segmentsX + x, y * segmentsX + x + 1);
+      for (let i = 0; i < constraints.length; i++) {
+        const constraint = constraints[i];
+        if (!constraint.active) continue;
+        
+        // Find indices of the particles
+        let p1Index = -1, p2Index = -1;
+        for (let y = 0; y < segmentsY; y++) {
+          for (let x = 0; x < segmentsX; x++) {
+            const idx = y * segmentsX + x;
+            if (particles[y][x] === constraint.p1) p1Index = idx;
+            if (particles[y][x] === constraint.p2) p2Index = idx;
           }
-          if (y < segmentsY - 1) {
-            lines.push(y * segmentsX + x, (y + 1) * segmentsX + x);
-          }
+        }
+        if (p1Index !== -1 && p2Index !== -1) {
+          lines.push(p1Index, p2Index);
         }
       }
       clothGeometry.setIndex(lines);
     }
 
-    // Expose updateCloth for animation loop
+    // Cutting function
+    function cutClothAtMouseInternal() {
+      const mouseVector = new Vector2(mouse.x, mouse.y);
+      raycaster.setFromCamera(mouseVector, camera);
+      
+      // Check each active constraint for intersection with mouse ray
+      const cutDistance = 0.01; // Very small distance - only cuts at mouse tip
+      
+      for (const constraint of constraints) {
+        if (!constraint.active) continue;
+        
+        // Get world positions of constraint endpoints
+        const p1World = constraint.p1.position;
+        const p2World = constraint.p2.position;
+        
+        // Project both points to screen space to check if mouse is near the line
+        const p1Screen = p1World.clone().project(camera);
+        const p2Screen = p2World.clone().project(camera);
+        
+        // Convert to screen coordinates (same space as mouse)
+        const mousePoint = new Vector2(mouse.x, mouse.y);
+        const line1 = new Vector2(p1Screen.x, p1Screen.y);
+        const line2 = new Vector2(p2Screen.x, p2Screen.y);
+        
+        // Calculate distance from mouse to line segment in screen space
+        const lineDir = line2.clone().sub(line1);
+        const lineLength = lineDir.length();
+        
+        if (lineLength === 0) continue;
+        
+        const t = Math.max(0, Math.min(1, mousePoint.clone().sub(line1).dot(lineDir) / (lineLength * lineLength)));
+        const closestPoint = line1.clone().add(lineDir.multiplyScalar(t));
+        const distance = mousePoint.distanceTo(closestPoint);
+        
+        // Cut if mouse is close enough to the line segment
+        if (distance < cutDistance) {
+          constraint.active = false;
+        }
+      }
+    }
+
+    // Expose functions and variables for animation loop and GUI
     (window as any).updateCloth = updateCloth;
-    // Expose mesh for removal
     (window as any).clothMesh = clothMesh;
+    (window as any).cutClothAtMouseInternal = cutClothAtMouseInternal;
   }
 
   // Initial cloth creation
