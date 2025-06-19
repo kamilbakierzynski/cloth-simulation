@@ -5,7 +5,7 @@ export const clothParams = {
   height: 2,
   segmentsX: 80, // Reduced from 80 for better performance
   segmentsY: 80, // Reduced from 80 for better performance
-  breakingTension: 3, // Increased to prevent excessive tearing
+  breakingTension: 2.5, // Increased to prevent excessive tearing
   reinforcementStrength: 8, // Increased for stronger fabric integrity
   showTensionColors: false,
   enableTensionBreaking: true, // Actually disabled to prevent jagged tearing effects
@@ -41,7 +41,7 @@ export const physicsConfig = {
   bendingStiffness: 0.7, // Higher for less random movement
   edgeSoftening: 0.1, // Reduced to prevent over-smoothing that can cause ripples
   selfCollisionEnabled: true, // Enable particle self-collision
-  selfCollisionRadius: 0.025, // Fine-tuned collision detection
-  selfCollisionStiffness: 0.8, // Higher stiffness for stable self-collision
+  selfCollisionRadius: 0.035, // Increased radius for better detection
+  selfCollisionStiffness: 1.0, // Maximum stiffness for effective collision response
   selfCollisionInterval: 1, // Run self-collision detection every frame
 };

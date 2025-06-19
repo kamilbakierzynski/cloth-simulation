@@ -217,7 +217,7 @@ let collisionFrameCounter = 0;
 export function handleSelfCollisions(particles: Particle[][], segmentsX: number, segmentsY: number): void {
   if (!physicsConfig.selfCollisionEnabled) return;
   
-  // Only run collision detection every N frames for massive performance boost
+  // Only run collision detection every N frames for performance
   collisionFrameCounter++;
   if (collisionFrameCounter % physicsConfig.selfCollisionInterval !== 0) return;
   
@@ -226,7 +226,7 @@ export function handleSelfCollisions(particles: Particle[][], segmentsX: number,
   
   // Create or reuse spatial hash for efficient collision detection
   if (!globalSpatialHash) {
-    globalSpatialHash = new SpatialHash(collisionRadius * 3); // Larger cell size for fewer cells
+    globalSpatialHash = new SpatialHash(collisionRadius * 2); // Smaller cell size for better accuracy
   } else {
     globalSpatialHash.clear();
   }
@@ -234,24 +234,25 @@ export function handleSelfCollisions(particles: Particle[][], segmentsX: number,
   // Pre-allocate arrays to avoid garbage collection
   const particlePositions = new Map<Particle, {x: number, y: number}>();
   
-  // Only process every 2nd particle for additional performance boost
-  for (let y = 0; y < segmentsY; y += 2) {
-    for (let x = 0; x < segmentsX; x += 2) {
+  // Process every particle but alternate pattern for performance
+  const skipFactor = Math.max(1, Math.floor(segmentsX / 40)); // Dynamic skip based on resolution
+  for (let y = 0; y < segmentsY; y += skipFactor) {
+    for (let x = 0; x < segmentsX; x += skipFactor) {
       const particle = particles[y][x];
       globalSpatialHash.insert(particle);
       particlePositions.set(particle, {x, y});
     }
   }
   
-  // Process collisions with heavy optimizations
-  for (let y = 0; y < segmentsY; y += 2) {
-    for (let x = 0; x < segmentsX; x += 2) {
+  // Process collisions with optimizations
+  for (let y = 0; y < segmentsY; y += skipFactor) {
+    for (let x = 0; x < segmentsX; x += skipFactor) {
       const p1 = particles[y][x];
       const nearbyParticles = globalSpatialHash.getNearbyParticles(p1);
       
       // Limit the number of collision checks per particle
       let collisionChecks = 0;
-      const maxChecks = 8; // Limit checks per particle
+      const maxChecks = 12; // Increased for better collision coverage
       
       for (const p2 of nearbyParticles) {
         if (++collisionChecks > maxChecks) break;
@@ -261,8 +262,8 @@ export function handleSelfCollisions(particles: Particle[][], segmentsX: number,
         const p2Pos = particlePositions.get(p2);
         if (!p2Pos) continue;
         
-        // Skip immediate neighbors (connected by constraints) - major optimization
-        if (Math.abs(y - p2Pos.y) <= 2 && Math.abs(x - p2Pos.x) <= 2) continue;
+        // Skip immediate neighbors only (1 step away instead of 2)
+        if (Math.abs(y - p2Pos.y) <= 1 && Math.abs(x - p2Pos.x) <= 1) continue;
         
         // Skip if we've already processed this pair (order independent check)
         if (y > p2Pos.y || (y === p2Pos.y && x >= p2Pos.x)) continue;
@@ -273,12 +274,12 @@ export function handleSelfCollisions(particles: Particle[][], segmentsX: number,
         const radiusSquared = collisionRadius * collisionRadius;
         
         // If particles are too close, push them apart
-        if (distanceSquared < radiusSquared && distanceSquared > 0.001) { // Avoid near-zero distances
-          const invDistance = 1.0 / Math.sqrt(distanceSquared);
-          const overlap = collisionRadius - (1.0 / invDistance);
+        if (distanceSquared < radiusSquared && distanceSquared > 0.0001) { // Smaller threshold
+          const distance = Math.sqrt(distanceSquared);
+          const overlap = collisionRadius - distance;
           const correctionMagnitude = overlap * collisionStiffness * 0.5;
           
-          const correction = diff.multiplyScalar(correctionMagnitude * invDistance);
+          const correction = diff.normalize().multiplyScalar(correctionMagnitude);
           
           // Apply correction to both particles (unless pinned)
           if (!p1.pinned) p1.position.sub(correction);
