@@ -2,6 +2,7 @@ import GUI from 'lil-gui';
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   LineBasicMaterial,
   LineSegments,
   LoadingManager,
@@ -245,12 +246,10 @@ function init() {
       }
     }
 
-    // Pin top corners and center
-    particles[0][0].pinned = true;
-    particles[0][segmentsX - 1].pinned = true;
-    // Pin center of top row
-    const centerX = Math.floor(segmentsX / 2);
-    particles[0][centerX].pinned = true;
+    // Pin all top row points
+    for (let x = 0; x < segmentsX; x++) {
+      particles[0][x].pinned = true;
+    }
 
     // Constraints with active state for cutting
     interface Constraint {
@@ -258,6 +257,7 @@ function init() {
       p2: Particle;
       restDistance: number;
       active: boolean;
+      tension: number;
     }
 
     const constraints: Constraint[] = [];
@@ -268,23 +268,23 @@ function init() {
             p1: particles[y][x], 
             p2: particles[y][x + 1], 
             restDistance: restDistanceX, 
-            active: true 
+            active: true,
+            tension: 0
           });
         if (y < segmentsY - 1)
           constraints.push({ 
             p1: particles[y][x], 
             p2: particles[y + 1][x], 
             restDistance: restDistanceY, 
-            active: true 
+            active: true,
+            tension: 0
           });
       }
     }
 
     // Geometry for rendering
     const clothGeometry = new BufferGeometry();
-    const positions = new Float32Array(segmentsX * segmentsY * 3);
-    clothGeometry.setAttribute('position', new BufferAttribute(positions, 3));
-    const clothMaterial = new LineBasicMaterial({ color: 0xffffff });
+    const clothMaterial = new LineBasicMaterial({ vertexColors: true });
     const clothMesh = new LineSegments(clothGeometry, clothMaterial);
     scene.add(clothMesh);
 
@@ -295,6 +295,10 @@ function init() {
         const diff = p2.position.clone().sub(p1.position);
         const currentDist = diff.length();
         if (currentDist === 0) continue;
+        
+        // Calculate tension (how much the constraint is stretched)
+        constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
+        
         // Increased correction factor for more tension
         const correction = diff.multiplyScalar(0.8 * (1 - restDistance / currentDist));
         if (!p1.pinned) p1.position.add(correction);
@@ -308,37 +312,47 @@ function init() {
         for (let x = 0; x < segmentsX; x++) particles[y][x].integrate();
       // Satisfy constraints with more iterations for better stability
       for (let i = 0; i < 5; i++) satisfyConstraints();
-      // Update geometry
-      let idx = 0;
-      for (let y = 0; y < segmentsY; y++) {
-        for (let x = 0; x < segmentsX; x++) {
-          const p = particles[y][x].position;
-          positions[idx++] = p.x;
-          positions[idx++] = p.y;
-          positions[idx++] = p.z;
+      
+      // Helper function to get color based on tension
+      function getTensionColor(tension: number): Color {
+        // Clamp tension to reasonable range (0 to 0.5 for visualization)
+        const normalizedTension = Math.min(tension, 0.5) / 0.5;
+        
+        if (normalizedTension < 0.5) {
+          // Green to Yellow (low to medium tension)
+          return new Color(normalizedTension * 2, 1, 0);
+        } else {
+          // Yellow to Red (medium to high tension)
+          return new Color(1, 2 - normalizedTension * 2, 0);
         }
       }
-      clothGeometry.attributes.position.needsUpdate = true;
-      // Update line segments - only show active constraints
-      const lines: number[] = [];
-      for (let i = 0; i < constraints.length; i++) {
-        const constraint = constraints[i];
+      
+      // Create line geometry with colors
+      const linePositions: number[] = [];
+      const lineColors: number[] = [];
+      
+      for (const constraint of constraints) {
         if (!constraint.active) continue;
         
-        // Find indices of the particles
-        let p1Index = -1, p2Index = -1;
-        for (let y = 0; y < segmentsY; y++) {
-          for (let x = 0; x < segmentsX; x++) {
-            const idx = y * segmentsX + x;
-            if (particles[y][x] === constraint.p1) p1Index = idx;
-            if (particles[y][x] === constraint.p2) p2Index = idx;
-          }
-        }
-        if (p1Index !== -1 && p2Index !== -1) {
-          lines.push(p1Index, p2Index);
-        }
+        const color = getTensionColor(constraint.tension);
+        
+        // Add line segment positions
+        linePositions.push(
+          constraint.p1.position.x, constraint.p1.position.y, constraint.p1.position.z,
+          constraint.p2.position.x, constraint.p2.position.y, constraint.p2.position.z
+        );
+        
+        // Add colors for both vertices (same color for the line)
+        lineColors.push(
+          color.r, color.g, color.b,
+          color.r, color.g, color.b
+        );
       }
-      clothGeometry.setIndex(lines);
+      
+      // Update geometry
+      clothGeometry.setAttribute('position', new BufferAttribute(new Float32Array(linePositions), 3));
+      clothGeometry.setAttribute('color', new BufferAttribute(new Float32Array(lineColors), 3));
+      clothGeometry.setIndex(null); // Remove index to use direct vertex pairs
     }
 
     // Cutting function
