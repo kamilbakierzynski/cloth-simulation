@@ -46,8 +46,15 @@ const clothParams = {
   enableTensionBreaking: true, // Enable/disable automatic tension breaking
   ballImpactStrength: 1.2, // Increased from 0.8 for stronger impact
   ballBreakThreshold: 0.1, // Reduced from 0.15 to break easier
-  enableBallColorChange: true, // Enable/disable ball color change on collision
+  enableBallColorChange: false, // Enable/disable ball color change on collision
   holeCreationRadius: 0.15, // Radius for hole creation (smaller = more precise holes)
+  // Wind simulation parameters
+  enableWind: true, // Enable/disable wind simulation
+  windStrength: 0.2, // Base wind strength
+  windDirectionX: 0.0, // Wind direction X component
+  windDirectionZ: 0.2, // Wind direction Z component
+  windVariability: 0.1, // How much the wind varies (0 = constant, 1 = very variable)
+  windGusts: true, // Enable/disable wind gusts
 };
 
 // Scissors mode
@@ -72,6 +79,12 @@ interface Ball {
 const balls: Ball[] = [];
 const maxBalls = 10; // Maximum number of balls allowed at once
 let currentFrame = 0; // Global frame counter for collision tracking
+
+// Wind simulation variables
+let windTime = 0; // Time accumulator for wind patterns
+let windPhase = 'calm'; // Current wind phase: 'calm', 'building', 'gust', 'dying'
+let windPhaseTimer = 0; // Timer for current wind phase
+let currentWindMultiplier = 0; // Current wind strength multiplier
 
 // Global ball functions
 function createBall(position: Vector3): Ball {
@@ -317,6 +330,50 @@ function init() {
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
+    
+    // Wind simulation controls
+    const windFolder = clothFolder.addFolder('Wind Simulation');
+    windFolder
+      .add(clothParams, 'enableWind')
+      .name('Enable Wind')
+      .onChange(() => {
+        // Reset wind state when toggling
+        windTime = 0;
+        windPhase = 'calm';
+        windPhaseTimer = 0;
+        currentWindMultiplier = 0;
+      });
+    windFolder
+      .add(clothParams, 'windStrength', 0.0, 2.0, 0.1)
+      .name('Wind Strength')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    windFolder
+      .add(clothParams, 'windDirectionX', -1.0, 1.0, 0.1)
+      .name('Wind Direction X')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    windFolder
+      .add(clothParams, 'windDirectionZ', -1.0, 1.0, 0.1)
+      .name('Wind Direction Z')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    windFolder
+      .add(clothParams, 'windVariability', 0.0, 1.0, 0.1)
+      .name('Wind Variability')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    windFolder
+      .add(clothParams, 'windGusts')
+      .name('Enable Wind Gusts')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    
     clothFolder.open();
 
     const interactionFolder = gui.addFolder('Interaction');
@@ -731,10 +788,118 @@ function init() {
       }
     }
 
+    // Wind simulation functions
+    function updateWindSimulation() {
+      windTime += 0.016; // Assuming 60fps, increment by ~1/60 second
+      windPhaseTimer += 0.016;
+      
+      // Wind phase management for realistic wind patterns
+      switch (windPhase) {
+        case 'calm':
+          currentWindMultiplier = Math.max(0, currentWindMultiplier - 0.01); // Slowly reduce to calm
+          if (windPhaseTimer > 1.0 + Math.random() * 2.0) { // 1-3 seconds of calm
+            if (clothParams.windGusts && Math.random() < 0.7) {
+              windPhase = 'building';
+            } else {
+              windPhase = 'gentle';
+            }
+            windPhaseTimer = 0;
+          }
+          break;
+          
+        case 'gentle':
+          // Gentle continuous wind with small variations
+          const gentleBase = 0.2 + 0.1 * Math.sin(windTime * 2);
+          const gentleNoise = 0.05 * (Math.random() - 0.5);
+          currentWindMultiplier = gentleBase + gentleNoise;
+          if (windPhaseTimer > 3.0 + Math.random() * 4.0) { // 3-7 seconds of gentle wind
+            windPhase = Math.random() < 0.5 ? 'calm' : 'building';
+            windPhaseTimer = 0;
+          }
+          break;
+          
+        case 'building':
+          // Build up to a gust
+          const buildProgress = Math.min(windPhaseTimer / 0.5, 1.0); // 0.5 second build-up
+          currentWindMultiplier = 0.2 + buildProgress * 0.6; // Build from 0.2 to 0.8
+          if (windPhaseTimer > 0.5) {
+            windPhase = 'gust';
+            windPhaseTimer = 0;
+          }
+          break;
+          
+        case 'gust':
+          // Strong wind with turbulence
+          const gustBase = 0.8 + 0.3 * Math.sin(windTime * 8);
+          const turbulence = 0.2 * (Math.random() - 0.5);
+          currentWindMultiplier = Math.max(0.5, gustBase + turbulence);
+          if (windPhaseTimer > 0.3 + Math.random() * 0.7) { // 0.3-1.0 seconds of gusting
+            windPhase = 'dying';
+            windPhaseTimer = 0;
+          }
+          break;
+          
+        case 'dying':
+          // Wind dies down
+          const dieProgress = Math.min(windPhaseTimer / 1.0, 1.0); // 1 second to die down
+          currentWindMultiplier = 0.8 * (1 - dieProgress);
+          if (windPhaseTimer > 1.0) {
+            windPhase = 'calm';
+            windPhaseTimer = 0;
+          }
+          break;
+      }
+      
+      // Apply variability if enabled
+      if (clothParams.windVariability > 0) {
+        const variabilityNoise = clothParams.windVariability * 0.1 * (Math.random() - 0.5);
+        currentWindMultiplier += variabilityNoise;
+      }
+      
+      // Clamp wind multiplier to reasonable bounds
+      currentWindMultiplier = Math.max(0, Math.min(currentWindMultiplier, 1.5));
+    }
+
+    function applyWindForce(particle: Particle) {
+      if (particle.pinned) return;
+      
+      // Base wind direction (normalized)
+      const windDirection = new Vector3(
+        clothParams.windDirectionX,
+        0, // Wind primarily horizontal
+        clothParams.windDirectionZ
+      ).normalize();
+      
+      // Calculate wind force with some spatial variation for more realism
+      const spatialVariation = 1.0 + 0.3 * Math.sin(particle.position.x * 3 + windTime) * Math.cos(particle.position.z * 2 + windTime * 0.7);
+      
+      // Calculate final wind force
+      const windForce = windDirection
+        .clone()
+        .multiplyScalar(clothParams.windStrength * currentWindMultiplier * spatialVariation * 0.001);
+      
+      // Add some upward component for more dramatic effect during gusts
+      if (currentWindMultiplier > 0.6) {
+        windForce.y += clothParams.windStrength * currentWindMultiplier * 0.0005;
+      }
+      
+      // Apply the wind force
+      particle.addForce(windForce);
+    }
+
     function updateCloth() {
+      // Update wind simulation
+      updateWindSimulation();
+      
       // Integrate
       for (let y = 0; y < segmentsY; y++)
-        for (let x = 0; x < segmentsX; x++) particles[y][x].integrate();
+        for (let x = 0; x < segmentsX; x++) {
+          // Apply wind forces before integration
+          if (clothParams.enableWind) {
+            applyWindForce(particles[y][x]);
+          }
+          particles[y][x].integrate();
+        }
       // Satisfy constraints with more iterations for better stability
       for (let i = 0; i < 5; i++) satisfyConstraints();
       // Update balls
