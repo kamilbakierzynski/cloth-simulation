@@ -3,6 +3,7 @@ import {
   Scene,
   WebGLRenderer,
   PCFSoftShadowMap,
+  ACESFilmicToneMapping,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import Stats from 'stats.js';
@@ -34,11 +35,28 @@ animate();
 function init(): void {
   canvas = document.querySelector(`canvas#${CANVAS_ID}`)!;
   canvas.style.cursor = 'crosshair';
-  renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+  
+  // Optimized renderer settings for retina Mac displays
+  renderer = new WebGLRenderer({ 
+    canvas, 
+    antialias: true, 
+    alpha: true,
+    powerPreference: "high-performance",
+    logarithmicDepthBuffer: true,
+    precision: "highp"
+  });
+  
+  // Set pixel ratio for crisp rendering on retina displays
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  
+  // Enhanced shadow settings for better quality
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
+  
+  // Set clear color and enable tone mapping for better color representation
   renderer.setClearColor(0x000000, 1);
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
   scene = new Scene();
 
   camera = new PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
