@@ -61,10 +61,11 @@ export class BallSystem {
     // Store previous position for swept collision detection
     const prevPosition = ball.position.clone();
     
-    // Apply gravity - frame-rate independent
-    ball.velocity.y -= 0.2 * deltaTime;
+    // Apply gravity - scaled for fixed timestep (much stronger than before)
+    const gravity = 12.0; // Adjusted for fixed timestep physics
+    ball.velocity.y -= gravity * deltaTime;
     
-    // Update position - frame-rate independent
+    // Update position with velocity integration
     ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime));
     ball.mesh.position.copy(ball.position);
     
@@ -152,8 +153,9 @@ export class BallSystem {
     const impactForce = ball.velocity.length();
     
     if (!particle.pinned) {
-      // Apply strong impulse to move the cloth, not the ball - scaled for frame rate
-      const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 1.5 * deltaTime);
+      // Apply strong impulse to move the cloth - adjusted for fixed timestep
+      const impulseStrength = clothParams.ballImpactStrength * 90.0; // Scaled up for fixed timestep
+      const impulse = ball.velocity.clone().multiplyScalar(impulseStrength * deltaTime);
       particle.addForce(impulse, deltaTime);
       
       // Apply force to surrounding particles for more realistic cloth deformation
@@ -204,12 +206,13 @@ export class BallSystem {
           ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.3));
           
           if (!particle.pinned) {
-            // Apply stronger force to cloth particle to push it away - scaled for frame rate
-            const pushForce = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.8 * deltaTime);
+            // Apply stronger force to cloth particle to push it away - adjusted for fixed timestep
+            const pushForceStrength = clothParams.ballImpactStrength * 48.0; // Scaled up for fixed timestep
+            const pushForce = ball.velocity.clone().multiplyScalar(pushForceStrength * deltaTime);
             particle.addForce(pushForce, deltaTime);
             
-            // Additional displacement force based on collision normal - scaled for frame rate
-            const displacementForce = collisionNormal.clone().multiplyScalar(-0.05 * deltaTime);
+            // Additional displacement force based on collision normal - adjusted for fixed timestep
+            const displacementForce = collisionNormal.clone().multiplyScalar(-3.0 * deltaTime); // Scaled up
             particle.addForce(displacementForce, deltaTime);
           }
           
@@ -260,18 +263,18 @@ export class BallSystem {
     for (const constraint of brokenConstraints) {
       if (!constraint.p1.pinned) {
         const randomForce1 = new Vector3(
-          (Math.random() - 0.5) * 0.12 * deltaTime, // Moderate displacement scaled for frame rate
-          (Math.random() - 0.5) * 0.12 * deltaTime,
-          (Math.random() - 0.5) * 0.12 * deltaTime
+          (Math.random() - 0.5) * 7.2 * deltaTime, // Scaled up for fixed timestep
+          (Math.random() - 0.5) * 7.2 * deltaTime,
+          (Math.random() - 0.5) * 7.2 * deltaTime
         );
         constraint.p1.addForce(randomForce1, deltaTime);
       }
       
       if (!constraint.p2.pinned) {
         const randomForce2 = new Vector3(
-          (Math.random() - 0.5) * 0.12 * deltaTime, // Moderate displacement scaled for frame rate
-          (Math.random() - 0.5) * 0.12 * deltaTime,
-          (Math.random() - 0.5) * 0.12 * deltaTime
+          (Math.random() - 0.5) * 7.2 * deltaTime, // Scaled up for fixed timestep
+          (Math.random() - 0.5) * 7.2 * deltaTime,
+          (Math.random() - 0.5) * 7.2 * deltaTime
         );
         constraint.p2.addForce(randomForce2, deltaTime);
       }
@@ -280,7 +283,7 @@ export class BallSystem {
 
   private applyRadialForce(collisionPoint: Vector3, ballVelocity: Vector3, constraints: Constraint[], deltaTime: number): void {
     const forceRadius = 0.12; // Radius to apply force to surrounding particles
-    const maxForce = clothParams.ballImpactStrength * 0.8;
+    const maxForce = clothParams.ballImpactStrength * 48.0; // Scaled up for fixed timestep
     
     // Find particles connected through constraints and apply force
     for (const constraint of constraints) {
