@@ -151,27 +151,35 @@ export class BallSystem {
     // Calculate impact force
     const impactForce = ball.velocity.length();
     
-    // Position ball at collision point with separation
-    const separation = ball.radius + 0.05;
-    ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
-    
     if (!particle.pinned) {
-      // Apply impulse
-      const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength);
+      // Apply strong impulse to move the cloth, not the ball
+      const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 1.5);
       particle.addForce(impulse);
+      
+      // Apply force to surrounding particles for more realistic cloth deformation
+      this.applyRadialForce(collisionPoint, ball.velocity, constraints);
       
       // Enhanced constraint breaking
       if (canCreateHole && impactForce > clothParams.ballBreakThreshold) {
         ball.hasHitCloth = true;
         ball.lastCollisionFrame = this.currentFrame;
         this.breakConstraints(collisionPoint, constraints);
+        
+        // Ball continues through with minimal slowdown
+        ball.velocity.multiplyScalar(0.9); // Minimal resistance when breaking through
+        return;
       }
     }
+    
+    // Only reflect if we didn't break through the cloth
+    // Position ball at collision point with separation
+    const separation = ball.radius + 0.05;
+    ball.position.copy(particle.position.clone().add(collisionNormal.multiplyScalar(separation)));
     
     // Reflect ball velocity
     const velocityDotNormal = ball.velocity.dot(collisionNormal);
     ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
-    ball.velocity.multiplyScalar(0.7); // Energy loss
+    ball.velocity.multiplyScalar(0.7); // Energy loss only when bouncing off
     
     // Visual feedback
     if (clothParams.enableBallColorChange) {
@@ -192,14 +200,25 @@ export class BallSystem {
           const collisionNormal = ball.position.clone().sub(particle.position).normalize();
           const separation = ball.radius + 0.03 - currentDistance;
           
-          ball.position.add(collisionNormal.clone().multiplyScalar(separation));
+          // Move ball slightly to prevent overlap
+          ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.3));
           
           if (!particle.pinned) {
-            const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.3);
-            particle.addForce(impulse);
+            // Apply stronger force to cloth particle to push it away
+            const pushForce = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.8);
+            particle.addForce(pushForce);
+            
+            // Additional displacement force based on collision normal
+            const displacementForce = collisionNormal.clone().multiplyScalar(-0.05);
+            particle.addForce(displacementForce);
           }
           
-          ball.velocity.reflect(collisionNormal).multiplyScalar(0.6);
+          // Minimal ball velocity change - cloth should move, not ball
+          if (ball.hasHitCloth) {
+            ball.velocity.multiplyScalar(0.95); // Very minimal resistance when passing through hole
+          } else {
+            ball.velocity.multiplyScalar(0.85); // Some resistance for initial contact
+          }
           
           if (clothParams.enableBallColorChange) {
             (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444);
@@ -226,8 +245,8 @@ export class BallSystem {
       
       if (distanceToImpact < breakRadius) {
         const breakThreshold = constraint.reinforced 
-          ? clothParams.ballBreakThreshold * 1.5 
-          : clothParams.ballBreakThreshold;
+          ? clothParams.ballBreakThreshold * 1.3  // Moderate resistance for reinforced
+          : clothParams.ballBreakThreshold; // Normal resistance for regular constraints
         
         const breakChance = Math.max(0, 1 - (distanceToImpact / breakRadius));
         if (breakChance > breakThreshold) {
@@ -241,20 +260,47 @@ export class BallSystem {
     for (const constraint of brokenConstraints) {
       if (!constraint.p1.pinned) {
         const randomForce1 = new Vector3(
-          (Math.random() - 0.5) * 0.1,
-          (Math.random() - 0.5) * 0.1,
-          (Math.random() - 0.5) * 0.1
+          (Math.random() - 0.5) * 0.12, // Moderate displacement for realistic tearing
+          (Math.random() - 0.5) * 0.12,
+          (Math.random() - 0.5) * 0.12
         );
         constraint.p1.addForce(randomForce1);
       }
       
       if (!constraint.p2.pinned) {
         const randomForce2 = new Vector3(
-          (Math.random() - 0.5) * 0.1,
-          (Math.random() - 0.5) * 0.1,
-          (Math.random() - 0.5) * 0.1
+          (Math.random() - 0.5) * 0.12, // Moderate displacement for realistic tearing
+          (Math.random() - 0.5) * 0.12,
+          (Math.random() - 0.5) * 0.12
         );
         constraint.p2.addForce(randomForce2);
+      }
+    }
+  }
+
+  private applyRadialForce(collisionPoint: Vector3, ballVelocity: Vector3, constraints: Constraint[]): void {
+    const forceRadius = 0.12; // Radius to apply force to surrounding particles
+    const maxForce = clothParams.ballImpactStrength * 0.8;
+    
+    // Find particles connected through constraints and apply force
+    for (const constraint of constraints) {
+      if (!constraint.active) continue;
+      
+      const p1Distance = constraint.p1.position.distanceTo(collisionPoint);
+      const p2Distance = constraint.p2.position.distanceTo(collisionPoint);
+      
+      // Apply force to particle 1 if within radius
+      if (p1Distance < forceRadius && !constraint.p1.pinned) {
+        const falloff = 1 - (p1Distance / forceRadius);
+        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
+        constraint.p1.addForce(force);
+      }
+      
+      // Apply force to particle 2 if within radius
+      if (p2Distance < forceRadius && !constraint.p2.pinned) {
+        const falloff = 1 - (p2Distance / forceRadius);
+        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
+        constraint.p2.addForce(force);
       }
     }
   }
