@@ -5,13 +5,15 @@ import {
   Mesh, 
   Scene, 
   BufferAttribute,
-  Color
+  Color,
+  Texture,
+  TextureLoader
 } from 'three';
 import { Particle, satisfyConstraints, handleSelfCollisions, enforceGroundCollisions } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
-import { clothParams, physicsConfig } from './config';
+import { clothParams, physicsConfig, textureConfig } from './config';
 import type { Constraint, Ball } from './types';
 
 export class ClothSimulation {
@@ -28,6 +30,7 @@ export class ClothSimulation {
   private positions!: Float32Array;
   private indices!: number[];
   private colors!: Float32Array;
+  private texture!: Texture;
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -216,6 +219,19 @@ export class ClothSimulation {
       }
     }
 
+    // Generate UV coordinates for texture mapping
+    const uvs = new Float32Array(maxVertices * 2);
+    let uvIndex = 0;
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        uvs[uvIndex++] = x / (segmentsX - 1); // U coordinate (0 to 1)
+        uvs[uvIndex++] = 1 - y / (segmentsY - 1); // V coordinate (0 to 1, flipped)
+      }
+    }
+
+    // Set the UV attribute for the geometry
+    this.clothGeometry.setAttribute('uv', new BufferAttribute(uvs, 2));
+
     this.scene.add(this.clothMesh);
     this.groundPlane.create();
   }
@@ -351,6 +367,27 @@ export class ClothSimulation {
     this.windSimulation.reset();
   }
 
+  updateTexture(): void {
+    if (textureConfig.useCustomTexture && textureConfig.customTexture) {
+      this.clothMaterial.map = textureConfig.customTexture;
+      this.clothMaterial.color = new Color(1, 1, 1); // White to show true texture colors
+      this.clothMaterial.vertexColors = false; // Disable vertex colors when using texture
+      
+      // Apply texture repeat and offset settings
+      const texture = this.clothMaterial.map;
+      if (texture) {
+        texture.repeat.set(textureConfig.textureRepeatU, textureConfig.textureRepeatV);
+        texture.offset.set(textureConfig.textureOffsetU, textureConfig.textureOffsetV);
+        texture.needsUpdate = true;
+      }
+    } else {
+      this.clothMaterial.map = null;
+      this.clothMaterial.color = new Color(0.9, 0.2, 0.2); // Return to red color
+      this.clothMaterial.vertexColors = true; // Re-enable vertex colors
+    }
+    this.clothMaterial.needsUpdate = true;
+  }
+
   recreate(): void {
     this.scene.remove(this.clothMesh);
     this.createCloth();
@@ -366,5 +403,38 @@ export class ClothSimulation {
 
   getConstraints(): Constraint[] {
     return this.constraints;
+  }
+
+  setTexture(imageUrl: string): void {
+    // Load texture from URL and apply to cloth material
+    const loader = new TextureLoader();
+    loader.load(
+      imageUrl,
+      (texture) => {
+        this.texture = texture;
+        this.clothMaterial.map = texture;
+        this.clothMaterial.needsUpdate = true;
+      },
+      undefined,
+      (error) => {
+        console.error('Error loading texture:', error);
+      }
+    );
+  }
+
+  applyTextureConfig(): void {
+    if (!this.texture) return;
+    
+    // Repeat texture for each segment
+    this.texture.wrapS = this.texture.wrapT = 1000;
+    this.texture.repeat.set(clothParams.segmentsX, clothParams.segmentsY);
+    
+    // Offset texture to align with cloth particles
+    const offsetX = 0.5 / clothParams.segmentsX;
+    const offsetY = 0.5 / clothParams.segmentsY;
+    this.texture.offset.set(offsetX, offsetY);
+    
+    this.clothMaterial.map = this.texture;
+    this.clothMaterial.needsUpdate = true;
   }
 }
