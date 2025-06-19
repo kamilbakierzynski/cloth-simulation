@@ -5,7 +5,7 @@ export const clothParams = {
   height: 2,
   segmentsX: 80, // Optimal balance between detail and performance
   segmentsY: 80,
-  breakingTension: 6, // Softer breaking tension for more flexible fabric
+  breakingTension: 3.7, // Softer breaking tension for more flexible fabric
   reinforcementStrength: 4, // Reduced for more natural fabric behavior
   showTensionColors: false,
   enableTensionBreaking: true,
