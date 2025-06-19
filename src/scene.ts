@@ -46,6 +46,7 @@ const clothParams = {
   enableTensionBreaking: true, // Enable/disable automatic tension breaking
   ballImpactStrength: 1.2, // Increased from 0.8 for stronger impact
   ballBreakThreshold: 0.1, // Reduced from 0.15 to break easier
+  enableBallColorChange: true, // Enable/disable ball color change on collision
 };
 
 // Scissors mode
@@ -295,6 +296,12 @@ function init() {
     clothFolder
       .add(clothParams, 'ballBreakThreshold', 0.05, 0.5, 0.01)
       .name('Ball Break Threshold')
+      .onChange(() => {
+        // No need to recreate cloth, this affects runtime behavior
+      });
+    clothFolder
+      .add(clothParams, 'enableBallColorChange')
+      .name('Ball Color Change on Hit')
       .onChange(() => {
         // No need to recreate cloth, this affects runtime behavior
       });
@@ -590,11 +597,13 @@ function init() {
                   ball.velocity.sub(collisionNormal.clone().multiplyScalar(2 * velocityDotNormal));
                   ball.velocity.multiplyScalar(0.7); // Energy loss
                   
-                  // Visual feedback
-                  (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on strong impact
-                  setTimeout(() => {
-                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
-                  }, 150);
+                  // Visual feedback - only if enabled
+                  if (clothParams.enableBallColorChange) {
+                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on strong impact
+                    setTimeout(() => {
+                      (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
+                    }, 150);
+                  }
                   
                   hasCollided = true;
                   break;
@@ -615,6 +624,15 @@ function init() {
                 }
                 
                 ball.velocity.reflect(collisionNormal).multiplyScalar(0.6);
+                
+                // Visual feedback for fallback collision - only if enabled
+                if (clothParams.enableBallColorChange) {
+                  (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444); // Red on collision
+                  setTimeout(() => {
+                    (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
+                  }, 150);
+                }
+                
                 hasCollided = true;
                 break;
               }
