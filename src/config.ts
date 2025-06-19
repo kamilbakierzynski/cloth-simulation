@@ -7,11 +7,9 @@ export const clothParams = {
   segmentsY: 80, // Reduced from 80 for better performance
   breakingTension: 2.5, // Increased to prevent excessive tearing
   reinforcementStrength: 8, // Increased for stronger fabric integrity
-  showTensionColors: false,
   enableTensionBreaking: true, // Actually disabled to prevent jagged tearing effects
   ballImpactStrength: 0.8, // Reduced impact strength
   ballBreakThreshold: 8.0, // Lower threshold for easier tearing
-  enableBallColorChange: false,
   holeCreationRadius: 0.15, // Larger holes to ensure balls can pass through reliably
   enableWind: true, // Disabled wind to stop rippling
   windStrength: 2, // Set to zero to eliminate wind effects
@@ -39,7 +37,6 @@ export const physicsConfig = {
   constraintCorrectionFactor: 0.6, // Reduced for smoother corrections
   shearStiffness: 0.9, // High stiffness for stable edges
   bendingStiffness: 0.7, // Higher for less random movement
-  edgeSoftening: 0.1, // Reduced to prevent over-smoothing that can cause ripples
   selfCollisionEnabled: true, // Enable particle self-collision
   selfCollisionRadius: 0.035, // Increased radius for better detection
   selfCollisionStiffness: 1.0, // Maximum stiffness for effective collision response
