@@ -43,4 +43,5 @@ export const physicsConfig = {
   selfCollisionEnabled: true, // Enable particle self-collision
   selfCollisionRadius: 0.025, // Fine-tuned collision detection
   selfCollisionStiffness: 0.8, // Higher stiffness for stable self-collision
+  selfCollisionInterval: 1, // Run self-collision detection every frame
 };
