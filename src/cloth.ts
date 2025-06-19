@@ -27,6 +27,7 @@ export class ClothSimulation {
   private groundPlane: GroundPlane;
   private positions!: Float32Array;
   private indices!: number[];
+  private colors!: Float32Array;
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -42,7 +43,8 @@ export class ClothSimulation {
       opacity: 0.95,
       shininess: 5, // Much lower shininess for fabric-like appearance
       specular: new Color(0.1, 0.1, 0.1), // Very dark specular for matte finish
-      flatShading: false // Enable smooth shading for softer edges
+      flatShading: false, // Enable smooth shading for softer edges
+      vertexColors: true // Enable vertex colors for the white stripe
     });
     this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
     
@@ -187,6 +189,32 @@ export class ClothSimulation {
     const maxTriangles = (segmentsX - 1) * (segmentsY - 1) * 2;
     this.positions = new Float32Array(maxVertices * 3);
     this.indices = new Array(maxTriangles * 3);
+    this.colors = new Float32Array(maxVertices * 3);
+    
+    // Initialize vertex colors - red for most of the cloth, white stripe, then pink at bottom
+    const stripeHeight = Math.floor(segmentsY * 0.15); // 15% of cloth height for pink bottom
+    const whiteStripeHeight = Math.floor(segmentsY * 0.05); // 5% for white stripe
+    let colorIndex = 0;
+    for (let y = 0; y < segmentsY; y++) {
+      for (let x = 0; x < segmentsX; x++) {
+        if (y >= segmentsY - stripeHeight) {
+          // Pink stripe at bottom
+          this.colors[colorIndex++] = 0.9; // R
+          this.colors[colorIndex++] = 0.4; // G
+          this.colors[colorIndex++] = 0.6; // B
+        } else if (y >= segmentsY - stripeHeight - whiteStripeHeight) {
+          // White stripe at transition
+          this.colors[colorIndex++] = 1.0; // R
+          this.colors[colorIndex++] = 1.0; // G
+          this.colors[colorIndex++] = 1.0; // B
+        } else {
+          // Red color for rest of cloth
+          this.colors[colorIndex++] = 0.9; // R
+          this.colors[colorIndex++] = 0.2; // G
+          this.colors[colorIndex++] = 0.2; // B
+        }
+      }
+    }
 
     this.scene.add(this.clothMesh);
     this.groundPlane.create();
@@ -269,6 +297,7 @@ export class ClothSimulation {
     
     // Update geometry with exact index count
     this.clothGeometry.setAttribute('position', new BufferAttribute(this.positions, 3));
+    this.clothGeometry.setAttribute('color', new BufferAttribute(this.colors, 3));
     this.clothGeometry.setIndex(this.indices.slice(0, indexCount));
     this.clothGeometry.computeVertexNormals();
   }
