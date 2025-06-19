@@ -61,11 +61,11 @@ export class BallSystem {
     // Store previous position for swept collision detection
     const prevPosition = ball.position.clone();
     
-    // Apply gravity - gentle for natural ball motion
+    // Apply gravity - frame-rate independent
     ball.velocity.y -= 0.2 * deltaTime;
     
-    // Update position - smooth and natural movement
-    ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime * 100)); // Reduced from 150 to 100
+    // Update position - frame-rate independent
+    ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime));
     ball.mesh.position.copy(ball.position);
     
     // Ground collision (simple)
@@ -152,8 +152,8 @@ export class BallSystem {
     const impactForce = ball.velocity.length();
     
     if (!particle.pinned) {
-      // Apply strong impulse to move the cloth, not the ball
-      const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 1.5);
+      // Apply strong impulse to move the cloth, not the ball - scaled for frame rate
+      const impulse = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 1.5 * deltaTime);
       particle.addForce(impulse, deltaTime);
       
       // Apply force to surrounding particles for more realistic cloth deformation
@@ -204,12 +204,12 @@ export class BallSystem {
           ball.position.add(collisionNormal.clone().multiplyScalar(separation * 0.3));
           
           if (!particle.pinned) {
-            // Apply stronger force to cloth particle to push it away
-            const pushForce = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.8);
+            // Apply stronger force to cloth particle to push it away - scaled for frame rate
+            const pushForce = ball.velocity.clone().multiplyScalar(clothParams.ballImpactStrength * 0.8 * deltaTime);
             particle.addForce(pushForce, deltaTime);
             
-            // Additional displacement force based on collision normal
-            const displacementForce = collisionNormal.clone().multiplyScalar(-0.05);
+            // Additional displacement force based on collision normal - scaled for frame rate
+            const displacementForce = collisionNormal.clone().multiplyScalar(-0.05 * deltaTime);
             particle.addForce(displacementForce, deltaTime);
           }
           
@@ -260,18 +260,18 @@ export class BallSystem {
     for (const constraint of brokenConstraints) {
       if (!constraint.p1.pinned) {
         const randomForce1 = new Vector3(
-          (Math.random() - 0.5) * 0.12, // Moderate displacement for realistic tearing
-          (Math.random() - 0.5) * 0.12,
-          (Math.random() - 0.5) * 0.12
+          (Math.random() - 0.5) * 0.12 * deltaTime, // Moderate displacement scaled for frame rate
+          (Math.random() - 0.5) * 0.12 * deltaTime,
+          (Math.random() - 0.5) * 0.12 * deltaTime
         );
         constraint.p1.addForce(randomForce1, deltaTime);
       }
       
       if (!constraint.p2.pinned) {
         const randomForce2 = new Vector3(
-          (Math.random() - 0.5) * 0.12, // Moderate displacement for realistic tearing
-          (Math.random() - 0.5) * 0.12,
-          (Math.random() - 0.5) * 0.12
+          (Math.random() - 0.5) * 0.12 * deltaTime, // Moderate displacement scaled for frame rate
+          (Math.random() - 0.5) * 0.12 * deltaTime,
+          (Math.random() - 0.5) * 0.12 * deltaTime
         );
         constraint.p2.addForce(randomForce2, deltaTime);
       }
@@ -292,14 +292,14 @@ export class BallSystem {
       // Apply force to particle 1 if within radius
       if (p1Distance < forceRadius && !constraint.p1.pinned) {
         const falloff = 1 - (p1Distance / forceRadius);
-        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
+        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff * deltaTime);
         constraint.p1.addForce(force, deltaTime);
       }
       
       // Apply force to particle 2 if within radius
       if (p2Distance < forceRadius && !constraint.p2.pinned) {
         const falloff = 1 - (p2Distance / forceRadius);
-        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff);
+        const force = ballVelocity.clone().multiplyScalar(maxForce * falloff * deltaTime);
         constraint.p2.addForce(force, deltaTime);
       }
     }

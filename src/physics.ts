@@ -16,13 +16,12 @@ export class Particle implements IParticle {
     this.original = this.position.clone();
   }
 
-  addForce(force: Vector3, deltaTime: number = 0.016): void {
+  addForce(force: Vector3, _deltaTime: number = 0.016): void {
     if (!this.pinned) {
-      // Scale force for gentle, natural responsiveness
-      const scaledForce = force.clone().multiplyScalar(deltaTime * 100); // Reduced from 150 to 100
-      this.position.add(scaledForce);
+      // Apply force directly - force should already be scaled for the time step
+      this.position.add(force);
       // Add momentum to previous position for more realistic physics
-      this.previous.sub(scaledForce.clone().multiplyScalar(0.1));
+      this.previous.sub(force.clone().multiplyScalar(0.1));
     }
   }
 
