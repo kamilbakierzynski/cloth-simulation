@@ -6,10 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/three": "^0.176.0",
+    "prettier": "^3.5.3",
     "typescript": "^5.8.2",
     "vite": "^6.3.5"
   },
