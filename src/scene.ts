@@ -44,7 +44,7 @@ const clothParams = {
   segmentsY: 50,
   breakingTension: 0.7, // Tension threshold for breaking constraints
   reinforcementStrength: 6, // How much stronger reinforced areas are
-  showTensionColors: true, // Enable/disable tension-based coloring
+  showTensionColors: false, // Enable/disable tension-based coloring
   enableTensionBreaking: true, // Enable/disable automatic tension breaking
   ballImpactStrength: 1.2, // Increased from 0.8 for stronger impact
   ballBreakThreshold: 0.1, // Reduced from 0.15 to break easier
@@ -59,13 +59,13 @@ const clothParams = {
   windGusts: true, // Enable/disable wind gusts
   // Ground collision parameters
   enableGroundCollision: true, // Enable/disable ground collision
-  groundHeight: 0.0, // Height of the ground plane
-  groundBounce: 0.3, // Bounce factor when hitting ground (0 = no bounce, 1 = perfect bounce)
-  groundFriction: 0.8, // Friction factor for horizontal movement on ground
+  groundHeight: 0.4, // Height of the ground plane
+  groundBounce: 0.1, // Bounce factor when hitting ground (0 = no bounce, 1 = perfect bounce)
+  groundFriction: 0.4, // Friction factor for horizontal movement on ground
 };
 
 // Scissors mode
-let scissorsMode = false;
+let scissorsMode = true;
 let isMouseDown = false;
 let mouse = { x: 0, y: 0 };
 let raycaster: Raycaster;
@@ -181,6 +181,7 @@ function init() {
   // ===== 🖼️ CANVAS, RENDERER, & SCENE =====
   {
     canvas = document.querySelector(`canvas#${CANVAS_ID}`)!;
+    canvas.style.cursor = 'crosshair';
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -497,7 +498,7 @@ function init() {
     };
     gui.add({ resetCloth }, 'resetCloth').name('RESET CLOTH');
 
-    gui.close();
+    // Keep GUI open by default (remove gui.close())
   }
 
   function createCloth() {
