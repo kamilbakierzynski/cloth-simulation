@@ -7,7 +7,8 @@ import {
   BufferAttribute,
   Color,
   Texture,
-  TextureLoader
+  TextureLoader,
+  RepeatWrapping
 } from 'three';
 import { Particle, satisfyConstraints, handleSelfCollisions, enforceGroundCollisions } from './physics';
 import { WindSimulation } from './wind';
@@ -54,6 +55,9 @@ export class ClothSimulation {
     // Enable shadows for more realistic lighting
     this.clothMesh.castShadow = true;
     this.clothMesh.receiveShadow = true;
+    
+    // Load default texture if specified
+    this.loadDefaultTexture();
     
     this.createCloth();
   }
@@ -436,5 +440,29 @@ export class ClothSimulation {
     
     this.clothMaterial.map = this.texture;
     this.clothMaterial.needsUpdate = true;
+  }
+
+  private loadDefaultTexture(): void {
+    if (textureConfig.useCustomTexture && textureConfig.defaultTexturePath) {
+      const loader = new TextureLoader();
+      loader.load(
+        textureConfig.defaultTexturePath,
+        (texture) => {
+          // Configure texture settings
+          texture.wrapS = texture.wrapT = RepeatWrapping;
+          texture.needsUpdate = true;
+          
+          textureConfig.customTexture = texture;
+          this.texture = texture;
+          this.updateTexture();
+        },
+        undefined,
+        (error) => {
+          console.error('Error loading default texture:', error);
+          // Fallback to no texture if loading fails
+          textureConfig.useCustomTexture = false;
+        }
+      );
+    }
   }
 }

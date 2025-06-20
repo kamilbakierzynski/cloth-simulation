@@ -1,11 +1,12 @@
 export const CANVAS_ID = 'scene';
 
 export const textureConfig = {
-  useCustomTexture: false,
+  useCustomTexture: true,
   customTexture: null as any, // Will hold the Three.js texture
-  textureRepeatU: 1,
+  defaultTexturePath: '/the-great-wave.webp', // Default texture path
+  textureRepeatU: 0.7,
   textureRepeatV: 1,
-  textureOffsetU: 0,
+  textureOffsetU: 0.17,
   textureOffsetV: 0,
 };
 
@@ -24,7 +25,7 @@ export const clothParams = {
   windStrength: 2, // Set to zero to eliminate wind effects
   windDirectionX: 0.0,
   windDirectionZ: 0.15, // Reduced wind direction force
-  windVariability: 0.08, // Reduced variability for smoother motion
+  windVariability: 1.0, // Reduced variability for smoother motion
   windGusts: false, // Disabled gusts to prevent sudden jerky movements
   enableGroundCollision: true,
   groundHeight: 0.4,
@@ -40,7 +41,7 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.04, // Moderate gravity
+  gravity: 0.06, // Moderate gravity
   damping: 0.8, // Higher damping to reduce unwanted oscillations
   constraintIterations: 8, // Increased for better stability
   constraintCorrectionFactor: 0.6, // Reduced for smoother corrections
