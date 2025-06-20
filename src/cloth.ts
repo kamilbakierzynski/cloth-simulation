@@ -43,14 +43,14 @@ export class ClothSimulation {
     this.groundPlane = new GroundPlane(scene);
     this.clothGeometry = new BufferGeometry();
     this.clothMaterial = new MeshPhongMaterial({
-      color: new Color(0.9, 0.2, 0.2),
+      color: new Color(1, 1, 1),
       side: 2,
       transparent: true,
       opacity: 0.95,
       shininess: 5,
       specular: new Color(0.1, 0.1, 0.1),
       flatShading: false,
-      vertexColors: true,
+      vertexColors: false,
     });
     this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
     this.clothMesh.castShadow = true;
@@ -190,30 +190,6 @@ export class ClothSimulation {
 
     this.positions = new Float32Array(maxVertices * 3);
     this.indices = new Array(maxTriangles * 3);
-    this.colors = new Float32Array(maxVertices * 3);
-
-    const stripeHeight = Math.floor(segmentsY * 0.15);
-    const whiteStripeHeight = Math.floor(segmentsY * 0.05);
-
-    let colorIndex = 0;
-
-    for (let y = 0; y < segmentsY; y++) {
-      for (let x = 0; x < segmentsX; x++) {
-        if (y >= segmentsY - stripeHeight) {
-          this.colors[colorIndex++] = 0.9;
-          this.colors[colorIndex++] = 0.4;
-          this.colors[colorIndex++] = 0.6;
-        } else if (y >= segmentsY - stripeHeight - whiteStripeHeight) {
-          this.colors[colorIndex++] = 1.0;
-          this.colors[colorIndex++] = 1.0;
-          this.colors[colorIndex++] = 1.0;
-        } else {
-          this.colors[colorIndex++] = 0.9;
-          this.colors[colorIndex++] = 0.2;
-          this.colors[colorIndex++] = 0.2;
-        }
-      }
-    }
 
     const uvs = new Float32Array(maxVertices * 2);
     let uvIndex = 0;
@@ -363,8 +339,8 @@ export class ClothSimulation {
       }
     } else {
       this.clothMaterial.map = null;
-      this.clothMaterial.color = new Color(0.9, 0.2, 0.2);
-      this.clothMaterial.vertexColors = true;
+      this.clothMaterial.color = new Color(1, 1, 1);
+      this.clothMaterial.vertexColors = false;
     }
 
     this.clothMaterial.needsUpdate = true;
