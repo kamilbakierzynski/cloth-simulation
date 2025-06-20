@@ -217,9 +217,31 @@ export class GUIManager {
       
     tensionFolder.open();
       
-    physicsFolder
+    // Self-Collision Controls
+    const selfCollisionFolder = physicsFolder.addFolder('Self Collision');
+    
+    selfCollisionFolder
       .add(physicsConfig, 'enableSelfCollision')
       .name('Enable Self Collision (may be slow)');
+      
+    selfCollisionFolder
+      .add(physicsConfig, 'selfCollisionDistance', 0.01, 0.15, 0.01)
+      .name('Collision Distance');
+      
+    selfCollisionFolder
+      .add(physicsConfig, 'selfCollisionStiffness', 0.1, 1.0, 0.05)
+      .name('Collision Stiffness');
+      
+    // Particle Friction Controls
+    const frictionFolder = physicsFolder.addFolder('Particle Friction');
+    
+    frictionFolder
+      .add(physicsConfig, 'enableParticleFriction')
+      .name('Enable Particle Friction');
+      
+    frictionFolder
+      .add(physicsConfig, 'particleFriction', 0.0, 2.0, 0.1)
+      .name('Friction Coefficient');
   }
 
   private setupGroundControls(clothFolder: GUI): void {

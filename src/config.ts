@@ -47,4 +47,7 @@ export const physicsConfig = {
   selfCollisionDistance: 0.06, // Slightly larger for more efficient spatial partitioning
   selfCollisionStiffness: 0.6, // Reduced for better stability
   selfCollisionSkipDistance: 2, // Reduced from 3 for more accurate collision detection
+  // Friction parameters for particle-to-particle interactions
+  particleFriction: 0.8, // Friction coefficient between cloth particles during collision
+  enableParticleFriction: true, // Enable/disable friction between colliding particles
 };
