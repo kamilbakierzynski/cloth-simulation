@@ -47,8 +47,4 @@ export const physicsConfig = {
   constraintCorrectionFactor: 0.6, // Controls how aggressively constraints are corrected each iteration
   shearStiffness: 0.9,
   bendingStiffness: 0.7,
-  selfCollisionEnabled: true,
-  selfCollisionRadius: 0.035,
-  selfCollisionStiffness: 1.0,
-  selfCollisionInterval: 1, // Run self-collision detection every frame for accuracy
 };

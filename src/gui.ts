@@ -190,22 +190,6 @@ export class GUIManager {
     physicsFolder
       .add(physicsConfig, 'constraintIterations', 1, 15, 1)
       .name('Constraint Iterations');
-      
-    const collisionFolder = physicsFolder.addFolder('Self Collision');
-    
-    collisionFolder
-      .add(physicsConfig, 'selfCollisionEnabled')
-      .name('Enable Self Collision');
-      
-    collisionFolder
-      .add(physicsConfig, 'selfCollisionRadius', 0.005, 0.1, 0.005)
-      .name('Collision Radius');
-      
-    collisionFolder
-      .add(physicsConfig, 'selfCollisionStiffness', 0.1, 3.0, 0.1)
-      .name('Collision Stiffness');
-      
-    collisionFolder.open();
   }
 
   private setupWindControls(clothFolder: GUI): void {
