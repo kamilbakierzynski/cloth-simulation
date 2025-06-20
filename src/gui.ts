@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clothParams, ballConfig } from './config';
+import { clothParams } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 
@@ -60,22 +60,6 @@ export class GUIManager {
     clothFolder
       .add(clothParams, 'enableTensionBreaking')
       .name('Enable Tension Breaking');
-      
-    clothFolder
-      .add(clothParams, 'ballImpactStrength', 0.1, 2.0, 0.1)
-      .name('Ball Impact Strength');
-      
-    clothFolder
-      .add(clothParams, 'ballBreakThreshold', 1.0, 20.0, 0.5)
-      .name('Ball Break Threshold');
-      
-    clothFolder
-      .add(clothParams, 'enableBallColorChange')
-      .name('Ball Color Change on Hit');
-      
-    clothFolder
-      .add(clothParams, 'holeCreationRadius', 0.05, 0.3, 0.01)
-      .name('Hole Creation Radius');
 
     this.setupWindControls(clothFolder);
     this.setupGroundControls(clothFolder);
@@ -144,22 +128,6 @@ export class GUIManager {
         this.interactionHandler.setScissorsMode(value);
         this.updateCameraControls();
       });
-      
-    interactionFolder
-      .add({ ballMode: state.ballMode }, 'ballMode')
-      .name('Ball Mode')
-      .onChange((value: boolean) => {
-        this.interactionHandler.setBallMode(value);
-        this.updateCameraControls();
-      });
-    
-    interactionFolder
-      .add(ballConfig, 'ballSpeed', 1, 30.0, 1)
-      .name('Ball Speed');
-    
-    interactionFolder
-      .add({ clearBalls: () => this.clothSimulation.clearBalls() }, 'clearBalls')
-      .name('REMOVE BALLS');
     
     interactionFolder.open();
   }
@@ -189,7 +157,7 @@ export class GUIManager {
 
   private updateCameraControls(): void {
     const state = this.interactionHandler.getState();
-    if (!state.scissorsMode && !state.ballMode) {
+    if (!state.scissorsMode) {
       const enableControls = this.gui.controllers.find(
         c => c.property === 'enabled' && c.object === this.cameraControls
       );

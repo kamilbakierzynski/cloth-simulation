@@ -9,10 +9,6 @@ export const clothParams = {
   reinforcementStrength: 6,
   showTensionColors: false,
   enableTensionBreaking: true,
-  ballImpactStrength: 1.2,
-  ballBreakThreshold: 8.0,
-  enableBallColorChange: false,
-  holeCreationRadius: 0.16,
   enableWind: true,
   windStrength: 0.2,
   windDirectionX: 0.0,
@@ -23,13 +19,6 @@ export const clothParams = {
   groundHeight: 0.4,
   groundBounce: 0.1,
   groundFriction: 0.4,
-};
-
-export const ballConfig = {
-  maxBalls: 10,
-  defaultRadius: 0.08,
-  frameCooldown: 5,
-  ballSpeed: 25,
 };
 
 export const physicsConfig = {

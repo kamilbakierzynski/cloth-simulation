@@ -1,14 +1,5 @@
 // Types and interfaces for the cloth simulation
-import { Vector3, Mesh } from 'three';
-
-export interface Ball {
-  position: Vector3;
-  velocity: Vector3;
-  radius: number;
-  mesh: Mesh;
-  hasHitCloth: boolean;
-  lastCollisionFrame: number;
-}
+import { Vector3 } from 'three';
 
 export interface Constraint {
   p1: Particle;
@@ -38,6 +29,5 @@ export interface MouseState {
 
 export interface InteractionState {
   scissorsMode: boolean;
-  ballMode: boolean;
   isMouseDown: boolean;
 }

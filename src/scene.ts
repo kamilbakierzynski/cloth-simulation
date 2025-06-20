@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import Stats from 'stats.js';
-import { resizeRendererToDisplaySize } from './helpers/responsiveness';
+import { resizeRendererToDisplaySize } from './responsiveness';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 import { GUIManager } from './gui';

@@ -1,10 +1,9 @@
-import { BufferGeometry, LineBasicMaterial, LineSegments, Scene, BufferAttribute, Color, Vector3 } from 'three';
+import { BufferGeometry, LineBasicMaterial, LineSegments, Scene, BufferAttribute, Color } from 'three';
 import { Particle, satisfyConstraints } from './physics';
 import { WindSimulation } from './wind';
-import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
 import { clothParams, physicsConfig } from './config';
-import type { Constraint, Ball } from './types';
+import type { Constraint } from './types';
 
 export class ClothSimulation {
   private particles: Particle[][] = [];
@@ -14,13 +13,11 @@ export class ClothSimulation {
   private clothMesh: LineSegments;
   private scene: Scene;
   private windSimulation: WindSimulation;
-  private ballSystem: BallSystem;
   private groundPlane: GroundPlane;
 
   constructor(scene: Scene) {
     this.scene = scene;
     this.windSimulation = new WindSimulation();
-    this.ballSystem = new BallSystem(scene);
     this.groundPlane = new GroundPlane(scene);
     
     this.clothGeometry = new BufferGeometry();
@@ -100,8 +97,6 @@ export class ClothSimulation {
     for (let i = 0; i < physicsConfig.constraintIterations; i++) {
       satisfyConstraints(this.constraints);
     }
-    
-    this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints, deltaTime);
     
     this.updateGeometry();
   }
@@ -188,14 +183,6 @@ export class ClothSimulation {
         constraint.active = false;
       }
     }
-  }
-
-  createBallAtPosition(position: Vector3, velocity?: Vector3): Ball {
-    return this.ballSystem.createBall(position, velocity);
-  }
-
-  clearBalls(): void {
-    this.ballSystem.clearAll();
   }
 
   resetWind(): void {
