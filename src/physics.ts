@@ -142,14 +142,20 @@ export function satisfyConstraints(constraints: Constraint[]): void {
     
     const distance = Math.sqrt(distanceSquared);
     
-    // Calculate tension (how much the constraint is stretched) - optimized
-    constraint.tension = Math.abs(distance - restDistance) / restDistance;
+    // Calculate tension (how much the constraint is stretched) - optimized with smoothing
+    const currentTension = Math.abs(distance - restDistance) / restDistance;
+    
+    // Apply temporal smoothing to prevent tension spikes during collisions
+    if (constraint.tension === undefined) constraint.tension = currentTension;
+    constraint.tension = constraint.tension * 0.85 + currentTension * 0.15; // Smooth with 85% previous, 15% current
     
     // Break constraint if tension is too high
     if (clothParams.enableTensionBreaking) {
-      const breakingTension = constraint.reinforced 
+      // Use a higher multiplier to account for collision-induced tension spikes
+      const collisionSafetyMultiplier = 1.5;
+      const breakingTension = (constraint.reinforced 
         ? clothParams.breakingTension * clothParams.reinforcementStrength 
-        : clothParams.breakingTension;
+        : clothParams.breakingTension) * collisionSafetyMultiplier;
         
       if (constraint.tension > breakingTension) {
         constraint.active = false;
@@ -173,8 +179,13 @@ export function satisfyConstraints(constraints: Constraint[]): void {
       }
     }
     
-    // Apply constraint correction using optimized math
-    const correctionFactor = physicsConfig.constraintCorrectionFactor * stiffnessMultiplier * (1 - restDistance / distance);
+    // Apply constraint correction using optimized math with gentler corrections
+    const baseCorrection = physicsConfig.constraintCorrectionFactor * stiffnessMultiplier * (1 - restDistance / distance);
+    
+    // Reduce correction factor when constraints are under high tension to prevent spikes
+    const tensionDamping = constraint.tension > 0.5 ? 0.7 : 1.0;
+    const correctionFactor = baseCorrection * tensionDamping;
+    
     const correctionX = dx * correctionFactor;
     const correctionY = dy * correctionFactor;
     const correctionZ = dz * correctionFactor;
@@ -370,10 +381,11 @@ function checkAndResolveCollision(
   const dz = particle2.position.z - particle1.position.z;
   const distanceSquared = dx * dx + dy * dy + dz * dz;
   
-  // If particles are too close, push them apart
+  // If particles are too close, push them apart gently to minimize constraint tension
   if (distanceSquared < collisionDistanceSquared && distanceSquared > 0.000001) {
     const distance = Math.sqrt(distanceSquared);
-    const pushDistance = (collisionDistance - distance) * 0.5 * stiffness;
+    // Reduced push force to minimize constraint breaking
+    const pushDistance = (collisionDistance - distance) * 0.3 * stiffness; // Reduced from 0.5 to 0.3
     
     // Normalize direction vector
     const invDistance = 1.0 / distance;
