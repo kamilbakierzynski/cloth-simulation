@@ -1,4 +1,3 @@
-// Physics classes for cloth simulation
 import { Vector3 } from 'three';
 import { clothParams, physicsConfig } from './config';
 import type { Particle as IParticle, Constraint } from './types';
@@ -18,9 +17,7 @@ export class Particle implements IParticle {
 
   addForce(force: Vector3, _deltaTime: number = 0.016): void {
     if (!this.pinned) {
-      // Apply force directly - force should already be scaled for the time step
       this.position.add(force);
-      // Add momentum to previous position for more realistic physics
       this.previous.sub(force.clone().multiplyScalar(0.1));
     }
   }
@@ -30,34 +27,25 @@ export class Particle implements IParticle {
     
     const temp = this.position.clone();
     
-    // Frame-rate independent damping using exponential decay
     const dampingFactor = Math.exp(-physicsConfig.damping * deltaTime);
     
-    // Verlet integration with frame-rate independent damping
     this.position.add(
       this.position.clone().sub(this.previous).multiplyScalar(dampingFactor)
     );
     
-    // Frame-rate independent gravity - gentle for natural cloth motion
-    this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200; // Reduced from 400x to 200x
+    this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200;
     this.previous.copy(temp);
     
-    // Ground collision
     if (clothParams.enableGroundCollision && this.position.y < clothParams.groundHeight) {
-      // Calculate velocity from Verlet integration
       const velocity = this.position.clone().sub(this.previous);
       
-      // Position correction - place particle on ground
       this.position.y = clothParams.groundHeight;
       
-      // Apply bounce to vertical velocity
       velocity.y *= -clothParams.groundBounce;
       
-      // Apply friction to horizontal velocities
       velocity.x *= clothParams.groundFriction;
       velocity.z *= clothParams.groundFriction;
       
-      // Update previous position based on modified velocity
       this.previous.copy(this.position.clone().sub(velocity));
     }
   }
@@ -72,10 +60,8 @@ export function satisfyConstraints(constraints: Constraint[]): void {
     const currentDist = diff.length();
     if (currentDist === 0) continue;
     
-    // Calculate tension (how much the constraint is stretched)
     constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
     
-    // Break constraint if tension is too high
     if (clothParams.enableTensionBreaking) {
       const breakingTension = constraint.reinforced 
         ? clothParams.breakingTension * clothParams.reinforcementStrength 
@@ -87,7 +73,6 @@ export function satisfyConstraints(constraints: Constraint[]): void {
       }
     }
     
-    // Apply constraint correction
     const correction = diff.multiplyScalar(
       physicsConfig.constraintCorrectionFactor * (1 - restDistance / currentDist)
     );

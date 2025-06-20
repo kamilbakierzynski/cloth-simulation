@@ -1,4 +1,3 @@
-// Main cloth simulation logic
 import { BufferGeometry, LineBasicMaterial, LineSegments, Scene, BufferAttribute, Color, Vector3 } from 'three';
 import { Particle, satisfyConstraints } from './physics';
 import { WindSimulation } from './wind';
@@ -36,7 +35,6 @@ export class ClothSimulation {
     const restDistanceX = width / (segmentsX - 1);
     const restDistanceY = height / (segmentsY - 1);
 
-    // Create particles grid
     this.particles = [];
     for (let y = 0; y < segmentsY; y++) {
       this.particles[y] = [];
@@ -49,12 +47,10 @@ export class ClothSimulation {
       }
     }
 
-    // Pin all top row points
     for (let x = 0; x < segmentsX; x++) {
       this.particles[0][x].pinned = true;
     }
 
-    // Create constraints
     this.constraints = [];
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
@@ -88,16 +84,12 @@ export class ClothSimulation {
   }
 
   update(deltaTime: number = 0.016): void {
-    // Update wind simulation with delta time
     this.windSimulation.update(deltaTime);
     
-    // Update ground plane
     this.groundPlane.update();
     
-    // Integrate particles
     for (let y = 0; y < clothParams.segmentsY; y++) {
       for (let x = 0; x < clothParams.segmentsX; x++) {
-        // Apply wind forces before integration
         if (clothParams.enableWind) {
           this.windSimulation.applyForce(this.particles[y][x], deltaTime);
         }
@@ -105,15 +97,12 @@ export class ClothSimulation {
       }
     }
     
-    // Satisfy constraints
     for (let i = 0; i < physicsConfig.constraintIterations; i++) {
       satisfyConstraints(this.constraints);
     }
     
-    // Update balls
     this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints, deltaTime);
     
-    // Update visual representation
     this.updateGeometry();
   }
 
@@ -126,20 +115,17 @@ export class ClothSimulation {
       
       const color = this.getTensionColor(constraint.tension, constraint.reinforced);
       
-      // Add line segment positions
       linePositions.push(
         constraint.p1.position.x, constraint.p1.position.y, constraint.p1.position.z,
         constraint.p2.position.x, constraint.p2.position.y, constraint.p2.position.z
       );
       
-      // Add colors for both vertices
       lineColors.push(
         color.r, color.g, color.b,
         color.r, color.g, color.b
       );
     }
     
-    // Update geometry
     this.clothGeometry.setAttribute('position', new BufferAttribute(new Float32Array(linePositions), 3));
     this.clothGeometry.setAttribute('color', new BufferAttribute(new Float32Array(lineColors), 3));
     this.clothGeometry.setIndex(null);
@@ -150,23 +136,18 @@ export class ClothSimulation {
       return isReinforced ? new Color(0.9, 0.9, 1.0) : new Color(0.8, 0.8, 0.8);
     }
     
-    // Calculate breaking tension threshold for this constraint
     const breakingTension = isReinforced 
       ? clothParams.breakingTension * clothParams.reinforcementStrength 
       : clothParams.breakingTension;
     
-    // Calculate tension as percentage of breaking tension
     const tensionPercentage = tension / breakingTension;
     
     let color: Color;
     if (tensionPercentage < 0.1) {
-      // Green: <10% of breaking tension (very safe)
       color = new Color(0, 1, 0);
     } else if (tensionPercentage < 0.3) {
-      // Yellow: 10-30% of breaking tension (moderate tension)
       color = new Color(1, 1, 0);
     } else {
-      // Red: 30%+ of breaking tension (high tension)
       color = new Color(1, 0, 0);
     }
     
@@ -186,11 +167,9 @@ export class ClothSimulation {
     for (const constraint of this.constraints) {
       if (!constraint.active) continue;
       
-      // Project constraint endpoints to screen space
       const p1Screen = constraint.p1.position.clone().project(camera);
       const p2Screen = constraint.p2.position.clone().project(camera);
       
-      // Calculate distance from mouse to line segment in screen space
       const mousePoint = { x: screenX, y: screenY };
       const line1 = { x: p1Screen.x, y: p1Screen.y };
       const line2 = { x: p2Screen.x, y: p2Screen.y };

@@ -41,7 +41,7 @@ export class InteractionHandler {
   }
 
   private onMouseDown(event: MouseEvent): void {
-    if (event.button === 0) { // Left mouse button
+    if (event.button === 0) {
       if (this.state.scissorsMode) {
         this.state.isMouseDown = true;
         this.cutCloth();
@@ -52,7 +52,7 @@ export class InteractionHandler {
   }
 
   private onMouseUp(event: MouseEvent): void {
-    if (event.button === 0) { // Left mouse button
+    if (event.button === 0) {
       this.state.isMouseDown = false;
     }
   }
