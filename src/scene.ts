@@ -29,14 +29,13 @@ let stats: Stats;
 let clothSimulation: ClothSimulation;
 let interactionHandler: InteractionHandler;
 
-// Hollywood lighting variables for animation
 let accentLight1: PointLight;
 let accentLight2: PointLight;
 let spotLight1: SpotLight;
 
 let lastTime = 0;
 const targetFPS = 60;
-const targetFrameTime = 1000 / targetFPS; // 16.67ms for 60fps
+const targetFrameTime = 1000 / targetFPS;
 let frameTimeAccumulator = 0;
 
 init();
@@ -46,7 +45,6 @@ function init(): void {
   canvas = document.querySelector(`canvas#${CANVAS_ID}`)!;
   canvas.style.cursor = 'crosshair';
   
-  // Optimized renderer settings for retina Mac displays
   renderer = new WebGLRenderer({ 
     canvas, 
     antialias: true, 
@@ -56,27 +54,20 @@ function init(): void {
     precision: "highp"
   });
   
-  // Set pixel ratio for crisp rendering on retina displays
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   
-  // Enhanced shadow settings for better quality
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
   
-  // Set clear color and enable tone mapping for better color representation
-  renderer.setClearColor(0x0a0a0a, 1); // Darker background for dramatic effect
+  renderer.setClearColor(0x0a0a0a, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2; // Slightly higher exposure for dramatic contrast
+  renderer.toneMappingExposure = 1.2;
   scene = new Scene();
-
-  // Hollywood-style dramatic lighting setup
   
-  // 1. Low ambient light for deep shadows
-  const ambientLight = new AmbientLight(new Color(0.1, 0.15, 0.2), 0.15); // Cool, very dim ambient
+  const ambientLight = new AmbientLight(new Color(0.1, 0.15, 0.2), 0.15);
   scene.add(ambientLight);
   
-  // 2. Key light - Strong directional light (main light source)
-  const keyLight = new DirectionalLight(new Color(1.0, 0.95, 0.8), 1.5); // Warm white, intense
+  const keyLight = new DirectionalLight(new Color(1.0, 0.95, 0.8), 1.5);
   keyLight.position.set(15, 20, 10);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = 4096;
@@ -90,18 +81,15 @@ function init(): void {
   keyLight.shadow.bias = -0.0001;
   scene.add(keyLight);
   
-  // 3. Fill light - Softer light to fill shadows
-  const fillLight = new DirectionalLight(new Color(0.7, 0.8, 1.0), 0.4); // Cool blue fill
+  const fillLight = new DirectionalLight(new Color(0.7, 0.8, 1.0), 0.4);
   fillLight.position.set(-10, 8, 5);
   scene.add(fillLight);
   
-  // 4. Rim light - Backlight for dramatic silhouette
-  const rimLight = new DirectionalLight(new Color(1.0, 0.7, 0.4), 0.8); // Warm orange rim
+  const rimLight = new DirectionalLight(new Color(1.0, 0.7, 0.4), 0.8);
   rimLight.position.set(-5, 5, -10);
   scene.add(rimLight);
   
-  // 5. Dramatic spot lights for focused illumination
-  spotLight1 = new SpotLight(new Color(1.0, 0.3, 0.1), 2.0, 30, Math.PI / 6, 0.5, 2); // Red drama light
+  spotLight1 = new SpotLight(new Color(1.0, 0.3, 0.1), 2.0, 30, Math.PI / 6, 0.5, 2);
   spotLight1.position.set(8, 12, 8);
   spotLight1.target.position.set(0, 2, 0);
   spotLight1.castShadow = true;
@@ -110,18 +98,17 @@ function init(): void {
   scene.add(spotLight1);
   scene.add(spotLight1.target);
   
-  const spotLight2 = new SpotLight(new Color(0.2, 0.4, 1.0), 1.5, 25, Math.PI / 8, 0.3, 2); // Blue accent light
+  const spotLight2 = new SpotLight(new Color(0.2, 0.4, 1.0), 1.5, 25, Math.PI / 8, 0.3, 2);
   spotLight2.position.set(-6, 10, 6);
   spotLight2.target.position.set(0, 1, 0);
   scene.add(spotLight2);
   scene.add(spotLight2.target);
   
-  // 6. Moving accent lights for dynamic effect
-  accentLight1 = new PointLight(new Color(1.0, 0.1, 0.8), 1.0, 20, 2); // Magenta point light
+  accentLight1 = new PointLight(new Color(1.0, 0.1, 0.8), 1.0, 20, 2);
   accentLight1.position.set(5, 8, -3);
   scene.add(accentLight1);
   
-  accentLight2 = new PointLight(new Color(0.1, 1.0, 0.3), 0.8, 15, 2); // Green point light
+  accentLight2 = new PointLight(new Color(0.1, 1.0, 0.3), 0.8, 15, 2);
   accentLight2.position.set(-3, 6, 4);
   scene.add(accentLight2);
 

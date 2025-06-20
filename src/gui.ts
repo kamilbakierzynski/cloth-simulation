@@ -86,7 +86,6 @@ export class GUIManager {
       .name('Use Custom Texture')
       .onChange(() => this.clothSimulation.updateTexture());
 
-    // Create file input for texture upload
     const uploadButton = { 
       uploadTexture: () => this.createTextureUploader() 
     };
@@ -100,7 +99,6 @@ export class GUIManager {
         textureConfig.useCustomTexture = false;
         textureConfig.customTexture = null;
         this.clothSimulation.updateTexture();
-        // Update the GUI controller
         this.gui.controllers.forEach(controller => {
           if (controller.property === 'useCustomTexture') {
             controller.updateDisplay();
@@ -159,7 +157,6 @@ export class GUIManager {
       if (imageUrl) {
         const loader = new TextureLoader();
         loader.load(imageUrl, (texture) => {
-          // Configure texture settings
           texture.wrapS = texture.wrapT = RepeatWrapping;
           texture.needsUpdate = true;
           
@@ -168,7 +165,6 @@ export class GUIManager {
           
           this.clothSimulation.updateTexture();
           
-          // Update the GUI controller to reflect the change
           this.gui.controllers.forEach(controller => {
             if (controller.property === 'useCustomTexture') {
               controller.updateDisplay();

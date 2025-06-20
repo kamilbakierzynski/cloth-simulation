@@ -1,4 +1,3 @@
-// Ball physics and management system
 import { Vector3, Mesh, SphereGeometry, MeshBasicMaterial, Scene } from 'three';
 import { clothParams, ballConfig } from './config';
 import type { Ball, Particle, Constraint } from './types';
@@ -28,10 +27,8 @@ export class BallSystem {
     ball.mesh.position.copy(position);
     this.scene.add(ball.mesh);
     
-    // Add new ball to the queue
     this.balls.push(ball);
     
-    // Remove oldest balls if we exceed the limit (FIFO queue)
     while (this.balls.length > ballConfig.maxBalls) {
       const oldestBall = this.balls.shift();
       if (oldestBall) {
@@ -58,29 +55,24 @@ export class BallSystem {
   }
 
   private updateBall(ball: Ball, particles: Particle[][], segmentsX: number, segmentsY: number, constraints: Constraint[], deltaTime: number = 0.016): void {
-    // Store previous position for swept collision detection
     const prevPosition = ball.position.clone();
     
     // Apply gravity - scaled for fixed timestep
     const gravity = 12.0;
     ball.velocity.y -= gravity * deltaTime;
     
-    // Update position with velocity integration
     ball.position.add(ball.velocity.clone().multiplyScalar(deltaTime));
     
-    // Ground collision with better handling
     const groundLevel = Math.max(0.5, clothParams.groundHeight + ball.radius);
     if (ball.position.y < groundLevel) {
       ball.position.y = groundLevel;
-      ball.velocity.y = Math.abs(ball.velocity.y) * 0.7; // Bounce with energy loss, ensure upward velocity
-      ball.velocity.x *= 0.9; // Apply some friction
+      ball.velocity.y = Math.abs(ball.velocity.y) * 0.7;
+      ball.velocity.x *= 0.9;
       ball.velocity.z *= 0.9;
     }
     
-    // Advanced collision detection with cloth particles
     this.handleClothCollision(ball, prevPosition, particles, segmentsX, segmentsY, constraints, deltaTime);
     
-    // Update mesh position after all collision handling
     ball.mesh.position.copy(ball.position);
   }
 
@@ -273,13 +265,6 @@ export class BallSystem {
             
             // More velocity reduction for bouncing
             ball.velocity.multiplyScalar(0.75);
-          }
-          
-          if (clothParams.enableBallColorChange) {
-            (ball.mesh.material as MeshBasicMaterial).color.setHex(0xff4444);
-            setTimeout(() => {
-              (ball.mesh.material as MeshBasicMaterial).color.setHex(0x4488ff);
-            }, 150);
           }
           
           return;

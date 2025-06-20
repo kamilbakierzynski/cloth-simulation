@@ -1,4 +1,3 @@
-// Types and interfaces for the cloth simulation
 import { Vector3, Mesh } from 'three';
 
 export interface Ball {
