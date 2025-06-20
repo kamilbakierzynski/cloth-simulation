@@ -60,7 +60,6 @@ export class GUIManager {
 
     this.setupTextureControls(clothFolder);
     this.setupPhysicsControls(clothFolder);
-    this.setupWindControls(clothFolder);
     this.setupGroundControls(clothFolder);
     
     clothFolder.open();
@@ -221,35 +220,6 @@ export class GUIManager {
     physicsFolder
       .add(physicsConfig, 'enableSelfCollision')
       .name('Enable Self Collision (may be slow)');
-  }
-
-  private setupWindControls(clothFolder: GUI): void {
-    const windFolder = clothFolder.addFolder('Wind Simulation');
-    
-    windFolder
-      .add(clothParams, 'enableWind')
-      .name('Enable Wind')
-      .onChange(() => this.clothSimulation.resetWind());
-      
-    windFolder
-      .add(clothParams, 'windStrength', 0.0, 2.0, 0.1)
-      .name('Wind Strength');
-      
-    windFolder
-      .add(clothParams, 'windDirectionX', -1.0, 1.0, 0.1)
-      .name('Wind Direction X');
-      
-    windFolder
-      .add(clothParams, 'windDirectionZ', -1.0, 1.0, 0.1)
-      .name('Wind Direction Z');
-      
-    windFolder
-      .add(clothParams, 'windVariability', 0.0, 1.0, 0.1)
-      .name('Wind Variability');
-      
-    windFolder
-      .add(clothParams, 'windGusts')
-      .name('Enable Wind Gusts');
   }
 
   private setupGroundControls(clothFolder: GUI): void {
