@@ -244,7 +244,7 @@ export class ClothSimulation {
       
       // Only apply self-collision every few iterations for better performance
       // Self-collision is expensive but doesn't need to run as frequently
-      if (i % 2 === 0) {
+      if (physicsConfig.enableSelfCollision && i % 2 === 0) {
         enforceSelfCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
       }
     }
