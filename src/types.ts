@@ -1,5 +1,4 @@
 import { Vector3 } from 'three';
-
 export interface Constraint {
   p1: Particle;
   p2: Particle;
@@ -9,7 +8,6 @@ export interface Constraint {
   reinforced: boolean;
   type?: 'structural' | 'shear' | 'bending';
 }
-
 export interface Particle {
   position: Vector3;
   previous: Vector3;
@@ -19,12 +17,10 @@ export interface Particle {
   addForce(force: Vector3, deltaTime?: number): void;
   integrate(deltaTime?: number): void;
 }
-
 export interface MouseState {
   x: number;
   y: number;
 }
-
 export interface InteractionState {
   scissorsMode: boolean;
   isMouseDown: boolean;
