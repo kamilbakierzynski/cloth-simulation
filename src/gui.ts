@@ -193,7 +193,7 @@ export class GUIManager {
       
     physicsFolder
       .add(physicsConfig, 'enableSelfCollision')
-      .name('Enable Self Collision');
+      .name('Enable Self Collision (may be slow)');
   }
 
   private setupWindControls(clothFolder: GUI): void {
