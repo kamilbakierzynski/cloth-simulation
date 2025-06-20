@@ -29,8 +29,6 @@ export interface Particle {
   integrate(deltaTime?: number): void;
 }
 
-export type WindPhase = 'calm' | 'gentle' | 'building' | 'gust' | 'dying';
-
 export interface MouseState {
   x: number;
   y: number;

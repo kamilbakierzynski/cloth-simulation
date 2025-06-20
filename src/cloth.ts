@@ -10,7 +10,6 @@ import {
   RepeatWrapping
 } from 'three';
 import { Particle, satisfyConstraints, enforceGroundCollisions, enforceSelfCollisions } from './physics';
-import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
 import { clothParams, physicsConfig, textureConfig } from './config';
@@ -24,7 +23,6 @@ export class ClothSimulation {
   private clothMaterial: MeshPhongMaterial;
   private clothMesh: Mesh;
   private scene: Scene;
-  private windSimulation: WindSimulation;
   private ballSystem: BallSystem;
   private groundPlane: GroundPlane;
   private positions!: Float32Array;
@@ -34,7 +32,6 @@ export class ClothSimulation {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    this.windSimulation = new WindSimulation();
     this.ballSystem = new BallSystem(scene);
     this.groundPlane = new GroundPlane(scene);
     
@@ -221,19 +218,12 @@ export class ClothSimulation {
   }
 
   update(deltaTime: number = 0.016): void {
-    // Update wind simulation with delta time
-    this.windSimulation.update(deltaTime);
-    
     // Update ground plane
     this.groundPlane.update();
     
     // Integrate particles
     for (let y = 0; y < clothParams.segmentsY; y++) {
       for (let x = 0; x < clothParams.segmentsX; x++) {
-        // Apply wind forces before integration
-        if (clothParams.enableWind) {
-          this.windSimulation.applyForce(this.particles[y][x], deltaTime);
-        }
         this.particles[y][x].integrate(deltaTime);
       }
     }
@@ -348,10 +338,6 @@ export class ClothSimulation {
 
   clearBalls(): void {
     this.ballSystem.clearAll();
-  }
-
-  resetWind(): void {
-    this.windSimulation.reset();
   }
 
   updateTexture(): void {
