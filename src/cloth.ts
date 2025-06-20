@@ -32,7 +32,6 @@ export class ClothSimulation {
   private groundPlane: GroundPlane;
   private positions!: Float32Array;
   private indices!: number[];
-  private colors!: Float32Array;
   private texture!: Texture;
   private topologyChanged: boolean = false;
   private normalUpdateCounter: number = 0;
