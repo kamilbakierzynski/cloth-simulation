@@ -138,26 +138,21 @@ function animate(currentTime: number = 0): void {
 
   stats.begin();
 
-  // Calculate frame-rate independent delta time
-  const deltaTime = lastTime ? currentTime - lastTime : 16.67; // Default to 60fps on first frame
+  const deltaTime = lastTime ? currentTime - lastTime : 16.67;
   lastTime = currentTime;
   
-  // Clamp deltaTime to prevent simulation instability
-  const clampedDeltaTime = Math.min(deltaTime, 33.33); // Cap at 30fps minimum
+  const clampedDeltaTime = Math.min(deltaTime, 33.33);
   
-  // Fixed timestep approach: accumulate real time and run simulation steps
   frameTimeAccumulator += clampedDeltaTime;
   
-  // Run physics simulation at consistent 60fps
   let simulationSteps = 0;
-  while (frameTimeAccumulator >= targetFrameTime && simulationSteps < 4) { // Max 4 steps to prevent spiral of death
-    const fixedDt = targetFrameTime / 1000; // 16.67ms = 0.01667 seconds
+  while (frameTimeAccumulator >= targetFrameTime && simulationSteps < 4) {
+    const fixedDt = targetFrameTime / 1000;
     clothSimulation.update(fixedDt);
     frameTimeAccumulator -= targetFrameTime;
     simulationSteps++;
   }
 
-  // Always render for smooth visuals
   if (resizeRendererToDisplaySize(renderer)) {
     const canvas = renderer.domElement;
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
