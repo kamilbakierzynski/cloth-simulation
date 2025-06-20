@@ -48,7 +48,7 @@ export const physicsConfig = {
   shearStiffness: 0.9,
   bendingStiffness: 0.7,
   // Self-collision parameters - optimized for performance
-  enableSelfCollision: true,
+  enableSelfCollision: false,
   selfCollisionDistance: 0.06, // Slightly larger for more efficient spatial partitioning
   selfCollisionStiffness: 0.6, // Reduced for better stability
   selfCollisionSkipDistance: 2, // Reduced from 3 for more accurate collision detection
