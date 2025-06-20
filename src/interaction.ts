@@ -1,16 +1,13 @@
-import { Vector2, Vector3, Raycaster, PerspectiveCamera } from 'three';
+import { PerspectiveCamera } from 'three';
 import { ClothSimulation } from './cloth';
-import { ballConfig } from './config';
 import type { InteractionState, MouseState } from './types';
 
 export class InteractionHandler {
   private mouse: MouseState = { x: 0, y: 0 };
   private state: InteractionState = {
     scissorsMode: true,
-    ballMode: false,
     isMouseDown: false
   };
-  private raycaster: Raycaster;
   private canvas: HTMLElement;
   private camera: PerspectiveCamera;
   private clothSimulation: ClothSimulation;
@@ -19,7 +16,6 @@ export class InteractionHandler {
     this.canvas = canvas;
     this.camera = camera;
     this.clothSimulation = clothSimulation;
-    this.raycaster = new Raycaster();
     this.setupEventListeners();
   }
 
@@ -45,8 +41,6 @@ export class InteractionHandler {
       if (this.state.scissorsMode) {
         this.state.isMouseDown = true;
         this.cutCloth();
-      } else if (this.state.ballMode) {
-        this.createBall();
       }
     }
   }
@@ -65,63 +59,9 @@ export class InteractionHandler {
     this.clothSimulation.cutAtPosition(this.mouse.x, this.mouse.y, this.camera);
   }
 
-  private createBall(): void {
-    const mouseVector = new Vector2(this.mouse.x, this.mouse.y);
-    this.raycaster.setFromCamera(mouseVector, this.camera);
-    
-    const particles = this.clothSimulation.getParticles();
-    let closestParticle = null;
-    let closestDistance = Infinity;
-    let targetPosition = new Vector3();
-    
-    for (let y = 0; y < particles.length; y++) {
-      for (let x = 0; x < particles[y].length; x++) {
-        const particle = particles[y][x];
-        const distance = this.raycaster.ray.distanceToPoint(particle.position);
-        
-        if (distance < closestDistance && distance < 0.2) {
-          closestDistance = distance;
-          closestParticle = particle;
-          this.raycaster.ray.closestPointToPoint(particle.position, targetPosition);
-        }
-      }
-    }
-    
-    if (!closestParticle) {
-      const rayDistance = 5.0;
-      targetPosition = this.raycaster.ray.origin.clone().add(
-        this.raycaster.ray.direction.clone().multiplyScalar(rayDistance)
-      );
-    }
-    
-    const launchDistance = 2.5;
-    const launchPosition = new Vector3(
-      targetPosition.x,
-      targetPosition.y,
-      targetPosition.z + launchDistance
-    );
-    
-    const direction = targetPosition.clone().sub(launchPosition).normalize();
-    const launchSpeed = ballConfig.ballSpeed;
-    const velocity = direction.multiplyScalar(launchSpeed);
-    
-    this.clothSimulation.createBallAtPosition(launchPosition, velocity);
-  }
-
   setScissorsMode(enabled: boolean): void {
     this.state.scissorsMode = enabled;
     if (enabled) {
-      this.state.ballMode = false;
-      this.canvas.style.cursor = 'crosshair';
-    } else {
-      this.canvas.style.cursor = 'default';
-    }
-  }
-
-  setBallMode(enabled: boolean): void {
-    this.state.ballMode = enabled;
-    if (enabled) {
-      this.state.scissorsMode = false;
       this.canvas.style.cursor = 'crosshair';
     } else {
       this.canvas.style.cursor = 'default';
