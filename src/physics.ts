@@ -1,4 +1,3 @@
-// Physics classes for cloth simulation
 import { Vector3 } from 'three';
 import { clothParams, physicsConfig } from './config';
 import type { Particle as IParticle, Constraint } from './types';

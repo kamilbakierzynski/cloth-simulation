@@ -41,7 +41,7 @@ export class InteractionHandler {
   }
 
   private onMouseDown(event: MouseEvent): void {
-    if (event.button === 0) { // Left mouse button
+    if (event.button === 0) {
       if (this.state.scissorsMode) {
         this.state.isMouseDown = true;
         this.cutCloth();
@@ -52,7 +52,7 @@ export class InteractionHandler {
   }
 
   private onMouseUp(event: MouseEvent): void {
-    if (event.button === 0) { // Left mouse button
+    if (event.button === 0) {
       this.state.isMouseDown = false;
     }
   }
@@ -94,17 +94,13 @@ export class InteractionHandler {
       );
     }
     
-    // Calculate launch position perpendicular to cloth
-    // The cloth is positioned at Y=3.0, spanning from X=-1 to X=1 and Z=-1 to Z=1
-    // Position the shooter behind the cloth (positive Z direction)
-    const launchDistance = 2.5;  // Distance from cloth plane
+    const launchDistance = 2.5;
     const launchPosition = new Vector3(
-      targetPosition.x,  // Same X as target for direct hit
-      targetPosition.y,  // Same Y as target for direct hit  
-      targetPosition.z + launchDistance  // Position behind cloth
+      targetPosition.x,
+      targetPosition.y,
+      targetPosition.z + launchDistance
     );
     
-    // Calculate direction from launch position to target (perpendicular to cloth)
     const direction = targetPosition.clone().sub(launchPosition).normalize();
     const launchSpeed = ballConfig.ballSpeed;
     const velocity = direction.multiplyScalar(launchSpeed);

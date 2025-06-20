@@ -1,4 +1,3 @@
-// Main cloth simulation logic
 import { 
   BufferGeometry, 
   MeshPhongMaterial, 
@@ -41,22 +40,20 @@ export class ClothSimulation {
     
     this.clothGeometry = new BufferGeometry();
     this.clothMaterial = new MeshPhongMaterial({ 
-      color: new Color(0.9, 0.2, 0.2), // Rich red color for dramatic lighting
-      side: 2, // Double-sided
+      color: new Color(0.9, 0.2, 0.2),
+      side: 2,
       transparent: true,
       opacity: 0.95,
-      shininess: 5, // Much lower shininess for fabric-like appearance
-      specular: new Color(0.1, 0.1, 0.1), // Very dark specular for matte finish
-      flatShading: false, // Enable smooth shading for softer edges
-      vertexColors: true // Enable vertex colors for the white stripe
+      shininess: 5,
+      specular: new Color(0.1, 0.1, 0.1),
+      flatShading: false,
+      vertexColors: true
     });
     this.clothMesh = new Mesh(this.clothGeometry, this.clothMaterial);
     
-    // Enable shadows for more realistic lighting
     this.clothMesh.castShadow = true;
     this.clothMesh.receiveShadow = true;
     
-    // Load default texture if specified
     this.loadDefaultTexture();
     
     this.createCloth();
@@ -67,7 +64,6 @@ export class ClothSimulation {
     const restDistanceX = width / (segmentsX - 1);
     const restDistanceY = height / (segmentsY - 1);
 
-    // Create particles grid
     this.particles = [];
     for (let y = 0; y < segmentsY; y++) {
       this.particles[y] = [];
@@ -80,19 +76,15 @@ export class ClothSimulation {
       }
     }
 
-    // Pin all top row points
     for (let x = 0; x < segmentsX; x++) {
       this.particles[0][x].pinned = true;
     }
 
-    // Create constraints and build lookup map
     this.constraints = [];
     this.constraintLookup.clear();
     
-    // Structural constraints (horizontal and vertical)
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
-        // Horizontal constraints
         if (x < segmentsX - 1) {
           const isTopEdge = y === 0;
           const constraint = { 
@@ -109,7 +101,6 @@ export class ClothSimulation {
           this.constraintLookup.set(key, constraint);
         }
         
-        // Vertical constraints
         if (y < segmentsY - 1) {
           const isFromTopRow = y === 0;
           const constraint = { 
@@ -128,11 +119,9 @@ export class ClothSimulation {
       }
     }
     
-    // Shear constraints (diagonal) for structural integrity
     const diagonalDistance = Math.sqrt(restDistanceX * restDistanceX + restDistanceY * restDistanceY);
     for (let y = 0; y < segmentsY - 1; y++) {
       for (let x = 0; x < segmentsX - 1; x++) {
-        // Diagonal constraint (top-left to bottom-right)
         const constraint1 = {
           p1: this.particles[y][x],
           p2: this.particles[y + 1][x + 1],
@@ -144,7 +133,6 @@ export class ClothSimulation {
         };
         this.constraints.push(constraint1);
         
-        // Diagonal constraint (top-right to bottom-left)
         const constraint2 = {
           p1: this.particles[y][x + 1],
           p2: this.particles[y + 1][x],
@@ -158,10 +146,8 @@ export class ClothSimulation {
       }
     }
     
-    // Bending constraints (skip one particle for flexibility)
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX - 2; x++) {
-        // Horizontal bending constraints
         const constraint = {
           p1: this.particles[y][x],
           p2: this.particles[y][x + 2],
@@ -177,7 +163,6 @@ export class ClothSimulation {
     
     for (let y = 0; y < segmentsY - 2; y++) {
       for (let x = 0; x < segmentsX; x++) {
-        // Vertical bending constraints
         const constraint = {
           p1: this.particles[y][x],
           p2: this.particles[y + 2][x],
@@ -191,34 +176,29 @@ export class ClothSimulation {
       }
     }
     
-    // Pre-allocate buffers for geometry updates
     const maxVertices = segmentsX * segmentsY;
     const maxTriangles = (segmentsX - 1) * (segmentsY - 1) * 2;
     this.positions = new Float32Array(maxVertices * 3);
     this.indices = new Array(maxTriangles * 3);
     this.colors = new Float32Array(maxVertices * 3);
     
-    // Initialize vertex colors - red for most of the cloth, white stripe, then pink at bottom
-    const stripeHeight = Math.floor(segmentsY * 0.15); // 15% of cloth height for pink bottom
-    const whiteStripeHeight = Math.floor(segmentsY * 0.05); // 5% for white stripe
+    const stripeHeight = Math.floor(segmentsY * 0.15);
+    const whiteStripeHeight = Math.floor(segmentsY * 0.05);
     let colorIndex = 0;
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         if (y >= segmentsY - stripeHeight) {
-          // Pink stripe at bottom
-          this.colors[colorIndex++] = 0.9; // R
-          this.colors[colorIndex++] = 0.4; // G
-          this.colors[colorIndex++] = 0.6; // B
+          this.colors[colorIndex++] = 0.9;
+          this.colors[colorIndex++] = 0.4;
+          this.colors[colorIndex++] = 0.6;
         } else if (y >= segmentsY - stripeHeight - whiteStripeHeight) {
-          // White stripe at transition
-          this.colors[colorIndex++] = 1.0; // R
-          this.colors[colorIndex++] = 1.0; // G
-          this.colors[colorIndex++] = 1.0; // B
+          this.colors[colorIndex++] = 1.0;
+          this.colors[colorIndex++] = 1.0;
+          this.colors[colorIndex++] = 1.0;
         } else {
-          // Red color for rest of cloth
-          this.colors[colorIndex++] = 0.9; // R
-          this.colors[colorIndex++] = 0.2; // G
-          this.colors[colorIndex++] = 0.2; // B
+          this.colors[colorIndex++] = 0.9;
+          this.colors[colorIndex++] = 0.2;
+          this.colors[colorIndex++] = 0.2;
         }
       }
     }
