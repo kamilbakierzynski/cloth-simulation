@@ -2,9 +2,11 @@ export class ComputationCache {
   private cache: Map<string, any> = new Map();
   private maxSize: number;
   private accessOrder: string[] = [];
+
   constructor(maxSize: number = 1000) {
     this.maxSize = maxSize;
   }
+
   get(key: string): any {
     if (this.cache.has(key)) {
       const index = this.accessOrder.indexOf(key);
@@ -16,6 +18,7 @@ export class ComputationCache {
     }
     return undefined;
   }
+
   set(key: string, value: any): void {
     if (this.cache.has(key)) {
       this.cache.set(key, value);
@@ -31,10 +34,12 @@ export class ComputationCache {
       this.accessOrder.push(key);
     }
   }
+
   clear(): void {
     this.cache.clear();
     this.accessOrder.length = 0;
   }
+
   has(key: string): boolean {
     return this.cache.has(key);
   }

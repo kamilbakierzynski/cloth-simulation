@@ -1,4 +1,5 @@
 export const CANVAS_ID = 'scene';
+
 export const textureConfig = {
   useCustomTexture: true,
   customTexture: null as any,
@@ -8,6 +9,7 @@ export const textureConfig = {
   textureOffsetU: 0.17,
   textureOffsetV: 0,
 };
+
 export const clothParams = {
   width: 2,
   height: 2,
@@ -21,6 +23,7 @@ export const clothParams = {
   groundBounce: 0.01,
   groundFriction: 0.05,
 };
+
 export const physicsConfig = {
   gravity: 0.06,
   damping: 0.4,
@@ -36,6 +39,7 @@ export const physicsConfig = {
   particleFriction: 0.6,
   enableParticleFriction: true,
 };
+
 export const windConfig = {
   enabled: true,
   strength: 0.6,

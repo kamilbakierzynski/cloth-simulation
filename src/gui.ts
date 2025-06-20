@@ -5,11 +5,13 @@ import { TextureLoader, RepeatWrapping } from 'three';
 import { clothParams, physicsConfig, textureConfig, windConfig } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
+
 export class GUIManager {
   private gui: GUI;
   private clothSimulation: ClothSimulation;
   private interactionHandler: InteractionHandler;
   private cameraControls: OrbitControls;
+
   constructor(
     clothSimulation: ClothSimulation,
     interactionHandler: InteractionHandler,
@@ -21,6 +23,7 @@ export class GUIManager {
     this.gui = new GUI({ title: '🐞 Config', width: 300 });
     this.setupGUI();
   }
+
   private setupGUI(): void {
     this.setupCameraControls();
     this.setupClothControls();
@@ -28,11 +31,13 @@ export class GUIManager {
     this.setupPersistence();
     this.setupResetButtons();
   }
+
   private setupCameraControls(): void {
     const cameraFolder = this.gui.addFolder('Camera');
     cameraFolder.add(this.cameraControls, 'enabled').name('Enable Controls');
     cameraFolder.add(this.cameraControls, 'autoRotate');
   }
+
   private setupClothControls(): void {
     const clothFolder = this.gui.addFolder('Cloth');
     clothFolder
@@ -48,6 +53,7 @@ export class GUIManager {
     this.setupGroundControls(clothFolder);
     clothFolder.open();
   }
+
   private setupTextureControls(clothFolder: GUI): void {
     const textureFolder = clothFolder.addFolder('Texture');
     textureFolder
@@ -88,6 +94,7 @@ export class GUIManager {
       .name('Offset V')
       .onChange(() => this.clothSimulation.updateTexture());
   }
+
   private createTextureUploader(): void {
     const input = document.createElement('input');
     input.type = 'file';
@@ -103,6 +110,7 @@ export class GUIManager {
     input.click();
     document.body.removeChild(input);
   }
+
   private loadTextureFromFile(file: File): void {
     const reader = new FileReader();
     reader.onload = event => {
@@ -125,6 +133,7 @@ export class GUIManager {
     };
     reader.readAsDataURL(file);
   }
+
   private setupPhysicsControls(clothFolder: GUI): void {
     const physicsFolder = clothFolder.addFolder('Physics');
     physicsFolder.add(physicsConfig, 'gravity', 0.01, 0.2, 0.01).name('Gravity');
@@ -135,6 +144,7 @@ export class GUIManager {
     physicsFolder
       .add(physicsConfig, 'constraintCorrectionFactor', 0.1, 1.0, 0.05)
       .name('Constraint Correction');
+
     const tensionFolder = physicsFolder.addFolder('Particle Tension');
     tensionFolder
       .add(physicsConfig, 'structuralStiffness', 0.1, 2.0, 0.05)
@@ -148,6 +158,7 @@ export class GUIManager {
       .add(physicsConfig, 'bendingStiffness', 0.1, 2.0, 0.05)
       .name('Bending Stiffness')
       .onChange(() => this.onTensionChange());
+
     const breakingFolder = tensionFolder.addFolder('Breaking Behavior');
     breakingFolder.add(clothParams, 'enableTensionBreaking').name('Enable Tension Breaking');
     breakingFolder
@@ -157,6 +168,7 @@ export class GUIManager {
       .add(clothParams, 'reinforcementStrength', 1.0, 15.0, 0.5)
       .name('Seam Reinforcement');
     tensionFolder.open();
+
     const selfCollisionFolder = physicsFolder.addFolder('Self Collision');
     selfCollisionFolder
       .add(physicsConfig, 'enableSelfCollision')
@@ -167,11 +179,13 @@ export class GUIManager {
     selfCollisionFolder
       .add(physicsConfig, 'selfCollisionStiffness', 0.1, 1.0, 0.05)
       .name('Collision Stiffness');
+
     const frictionFolder = physicsFolder.addFolder('Particle Friction');
     frictionFolder.add(physicsConfig, 'enableParticleFriction').name('Enable Particle Friction');
     frictionFolder
       .add(physicsConfig, 'particleFriction', 0.0, 2.0, 0.1)
       .name('Friction Coefficient');
+
     const windFolder = physicsFolder.addFolder('Wind Simulation');
     windFolder.add(windConfig, 'enabled').name('Enable Wind');
     windFolder.add(windConfig, 'strength', 0.0, 2.0, 0.1).name('Wind Strength');
@@ -181,6 +195,7 @@ export class GUIManager {
     windFolder.add(windConfig, 'turbulence', 0.0, 1.0, 0.05).name('Turbulence');
     windFolder.add(windConfig, 'frequency', 0.1, 3.0, 0.1).name('Wind Frequency');
   }
+
   private setupGroundControls(clothFolder: GUI): void {
     const groundFolder = clothFolder.addFolder('Ground Collision');
     groundFolder.add(clothParams, 'enableGroundCollision').name('Enable Ground Collision');
@@ -188,6 +203,7 @@ export class GUIManager {
     groundFolder.add(clothParams, 'groundBounce', 0.0, 1.0, 0.01).name('Ground Bounce');
     groundFolder.add(clothParams, 'groundFriction', 0.0, 1.0, 0.01).name('Ground Friction');
   }
+
   private setupInteractionControls(): void {
     const interactionFolder = this.gui.addFolder('Interaction');
     const state = this.interactionHandler.getState();
@@ -200,6 +216,7 @@ export class GUIManager {
       });
     interactionFolder.open();
   }
+
   private setupPersistence(): void {
     this.gui.onFinishChange(() => {
       const guiState = this.gui.save();
@@ -210,6 +227,7 @@ export class GUIManager {
       this.gui.load(JSON.parse(guiState));
     }
   }
+
   private setupResetButtons(): void {
     const resetGui = () => {
       localStorage.removeItem('guiState');
@@ -219,6 +237,7 @@ export class GUIManager {
     const resetCloth = () => this.clothSimulation.recreate();
     this.gui.add({ resetCloth }, 'resetCloth').name('RESET CLOTH');
   }
+
   private updateCameraControls(): void {
     const state = this.interactionHandler.getState();
     if (!state.scissorsMode) {
@@ -230,6 +249,7 @@ export class GUIManager {
       }
     }
   }
+  
   private onTensionChange(): void {}
   getGUI(): GUI {
     return this.gui;

@@ -20,6 +20,7 @@ import {
 import { GroundPlane } from './ground';
 import { clothParams, physicsConfig, textureConfig } from './config';
 import type { Constraint } from './types';
+
 export class ClothSimulation {
   private particles: Particle[][] = [];
   private constraints: Constraint[] = [];
@@ -36,6 +37,7 @@ export class ClothSimulation {
   private topologyChanged: boolean = false;
   private normalUpdateCounter: number = 0;
   private lastIndexCount: number = 0;
+
   constructor(scene: Scene) {
     this.scene = scene;
     this.groundPlane = new GroundPlane(scene);
@@ -56,11 +58,15 @@ export class ClothSimulation {
     this.loadDefaultTexture();
     this.createCloth();
   }
+
   private createCloth(): void {
     const { width, height, segmentsX, segmentsY } = clothParams;
+
     const restDistanceX = width / (segmentsX - 1);
     const restDistanceY = height / (segmentsY - 1);
+
     this.particles = [];
+
     for (let y = 0; y < segmentsY; y++) {
       this.particles[y] = [];
       for (let x = 0; x < segmentsX; x++) {
@@ -71,11 +77,14 @@ export class ClothSimulation {
         );
       }
     }
+
     for (let x = 0; x < segmentsX; x++) {
       this.particles[0][x].pinned = true;
     }
+
     this.constraints = [];
     this.constraintLookup.clear();
+
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         if (x < segmentsX - 1) {
@@ -89,10 +98,13 @@ export class ClothSimulation {
             reinforced: isTopEdge,
             type: 'structural' as const,
           };
+
           this.constraints.push(constraint);
+
           const key = `${y},${x}-${y},${x + 1}`;
           this.constraintLookup.set(key, constraint);
         }
+
         if (y < segmentsY - 1) {
           const isFromTopRow = y === 0;
           const constraint = {
@@ -104,15 +116,19 @@ export class ClothSimulation {
             reinforced: isFromTopRow,
             type: 'structural' as const,
           };
+
           this.constraints.push(constraint);
+
           const key = `${y},${x}-${y + 1},${x}`;
           this.constraintLookup.set(key, constraint);
         }
       }
     }
+
     const diagonalDistance = Math.sqrt(
       restDistanceX * restDistanceX + restDistanceY * restDistanceY
     );
+
     for (let y = 0; y < segmentsY - 1; y++) {
       for (let x = 0; x < segmentsX - 1; x++) {
         const constraint1 = {
@@ -125,6 +141,7 @@ export class ClothSimulation {
           type: 'shear' as const,
         };
         this.constraints.push(constraint1);
+
         const constraint2 = {
           p1: this.particles[y][x + 1],
           p2: this.particles[y + 1][x],
@@ -137,6 +154,7 @@ export class ClothSimulation {
         this.constraints.push(constraint2);
       }
     }
+
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX - 2; x++) {
         const constraint = {
@@ -151,6 +169,7 @@ export class ClothSimulation {
         this.constraints.push(constraint);
       }
     }
+
     for (let y = 0; y < segmentsY - 2; y++) {
       for (let x = 0; x < segmentsX; x++) {
         const constraint = {
@@ -165,14 +184,19 @@ export class ClothSimulation {
         this.constraints.push(constraint);
       }
     }
+
     const maxVertices = segmentsX * segmentsY;
     const maxTriangles = (segmentsX - 1) * (segmentsY - 1) * 2;
+
     this.positions = new Float32Array(maxVertices * 3);
     this.indices = new Array(maxTriangles * 3);
     this.colors = new Float32Array(maxVertices * 3);
+
     const stripeHeight = Math.floor(segmentsY * 0.15);
     const whiteStripeHeight = Math.floor(segmentsY * 0.05);
+
     let colorIndex = 0;
+
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         if (y >= segmentsY - stripeHeight) {
@@ -190,6 +214,7 @@ export class ClothSimulation {
         }
       }
     }
+
     const uvs = new Float32Array(maxVertices * 2);
     let uvIndex = 0;
     for (let y = 0; y < segmentsY; y++) {
@@ -198,30 +223,37 @@ export class ClothSimulation {
         uvs[uvIndex++] = 1 - y / (segmentsY - 1);
       }
     }
+
     this.clothGeometry.setAttribute('uv', new BufferAttribute(uvs, 2));
     this.scene.add(this.clothMesh);
     this.groundPlane.create();
   }
   update(deltaTime: number = 0.016): void {
     this.groundPlane.update();
+
     for (let y = 0; y < clothParams.segmentsY; y++) {
       for (let x = 0; x < clothParams.segmentsX; x++) {
         this.particles[y][x].integrate(deltaTime);
       }
     }
+
     const maxIterations = physicsConfig.constraintIterations;
+
     for (let i = 0; i < maxIterations; i++) {
       satisfyConstraints(this.constraints);
       if (physicsConfig.enableSelfCollision && i > 2 && i % 3 === 0) {
         enforceSelfCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
       }
     }
+
     enforceGroundCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
     this.updateGeometry();
   }
   private updateGeometry(): void {
     const { segmentsX, segmentsY } = clothParams;
+
     let posIndex = 0;
+
     for (let y = 0; y < segmentsY; y++) {
       for (let x = 0; x < segmentsX; x++) {
         const particle = this.particles[y][x];
@@ -230,19 +262,25 @@ export class ClothSimulation {
         this.positions[posIndex++] = particle.position.z;
       }
     }
+
     let indexCount = 0;
+
     for (let y = 0; y < segmentsY - 1; y++) {
       for (let x = 0; x < segmentsX - 1; x++) {
         const topLeft = y * segmentsX + x;
         const topRight = y * segmentsX + (x + 1);
+
         const bottomLeft = (y + 1) * segmentsX + x;
         const bottomRight = (y + 1) * segmentsX + (x + 1);
+
         const horizontalTop = this.constraintLookup.get(`${y},${x}-${y},${x + 1}`)?.active || false;
         const horizontalBottom =
           this.constraintLookup.get(`${y + 1},${x}-${y + 1},${x + 1}`)?.active || false;
+
         const verticalLeft = this.constraintLookup.get(`${y},${x}-${y + 1},${x}`)?.active || false;
         const verticalRight =
           this.constraintLookup.get(`${y},${x + 1}-${y + 1},${x + 1}`)?.active || false;
+
         if (horizontalTop && verticalLeft) {
           this.indices[indexCount++] = topLeft;
           this.indices[indexCount++] = bottomLeft;
@@ -255,33 +293,42 @@ export class ClothSimulation {
         }
       }
     }
+
     const positionAttribute = this.clothGeometry.getAttribute('position') as BufferAttribute;
     if (positionAttribute) {
       positionAttribute.needsUpdate = true;
     } else {
       this.clothGeometry.setAttribute('position', new BufferAttribute(this.positions, 3));
     }
+
     if (this.lastIndexCount === 0 || this.topologyChanged || this.lastIndexCount !== indexCount) {
       this.clothGeometry.setIndex(this.indices.slice(0, indexCount));
       this.lastIndexCount = indexCount;
       this.topologyChanged = false;
     }
+
     if (this.normalUpdateCounter++ % 3 === 0) {
       this.clothGeometry.computeVertexNormals();
     }
   }
+
   cutAtPosition(screenX: number, screenY: number, camera: any): void {
     const cutDistance = 0.01;
+
     for (const constraint of this.constraints) {
       if (!constraint.active) continue;
       const p1Screen = constraint.p1.position.clone().project(camera);
       const p2Screen = constraint.p2.position.clone().project(camera);
+
       const mousePoint = { x: screenX, y: screenY };
+
       const line1 = { x: p1Screen.x, y: p1Screen.y };
       const line2 = { x: p2Screen.x, y: p2Screen.y };
+
       const lineDir = { x: line2.x - line1.x, y: line2.y - line1.y };
       const lineLength = Math.sqrt(lineDir.x * lineDir.x + lineDir.y * lineDir.y);
       if (lineLength === 0) continue;
+
       const mouseToLine1 = { x: mousePoint.x - line1.x, y: mousePoint.y - line1.y };
       const t = Math.max(
         0,
@@ -290,10 +337,12 @@ export class ClothSimulation {
           (mouseToLine1.x * lineDir.x + mouseToLine1.y * lineDir.y) / (lineLength * lineLength)
         )
       );
+
       const closestPoint = { x: line1.x + lineDir.x * t, y: line1.y + lineDir.y * t };
       const distance = Math.sqrt(
         Math.pow(mousePoint.x - closestPoint.x, 2) + Math.pow(mousePoint.y - closestPoint.y, 2)
       );
+
       if (distance < cutDistance) {
         constraint.active = false;
       }
@@ -304,7 +353,9 @@ export class ClothSimulation {
       this.clothMaterial.map = textureConfig.customTexture;
       this.clothMaterial.color = new Color(1, 1, 1);
       this.clothMaterial.vertexColors = false;
+
       const texture = this.clothMaterial.map;
+
       if (texture) {
         texture.repeat.set(textureConfig.textureRepeatU, textureConfig.textureRepeatV);
         texture.offset.set(textureConfig.textureOffsetU, textureConfig.textureOffsetV);
@@ -315,8 +366,10 @@ export class ClothSimulation {
       this.clothMaterial.color = new Color(0.9, 0.2, 0.2);
       this.clothMaterial.vertexColors = true;
     }
+
     this.clothMaterial.needsUpdate = true;
   }
+
   recreate(): void {
     this.scene.remove(this.clothMesh);
     this.clothGeometry.dispose();
@@ -327,15 +380,19 @@ export class ClothSimulation {
     this.clothMesh.geometry = this.clothGeometry;
     this.createCloth();
   }
+
   getMesh(): Mesh {
     return this.clothMesh;
   }
+
   getParticles(): Particle[][] {
     return this.particles;
   }
+
   getConstraints(): Constraint[] {
     return this.constraints;
   }
+
   setTexture(imageUrl: string): void {
     const loader = new TextureLoader();
     loader.load(
@@ -351,6 +408,7 @@ export class ClothSimulation {
       }
     );
   }
+
   applyTextureConfig(): void {
     if (!this.texture) return;
     this.texture.wrapS = this.texture.wrapT = 1000;
@@ -361,6 +419,7 @@ export class ClothSimulation {
     this.clothMaterial.map = this.texture;
     this.clothMaterial.needsUpdate = true;
   }
+
   private loadDefaultTexture(): void {
     if (textureConfig.useCustomTexture && textureConfig.defaultTexturePath) {
       const loader = new TextureLoader();
