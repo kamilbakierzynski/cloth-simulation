@@ -42,7 +42,7 @@ export const physicsConfig = {
 
 export const windConfig = {
   enabled: true,
-  strength: 0.6,
+  strength: 0.3,
   directionX: 0.2,
   directionY: 0.0,
   directionZ: 0.5,
