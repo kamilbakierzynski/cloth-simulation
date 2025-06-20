@@ -15,8 +15,8 @@ export const clothParams = {
   height: 2,
   segmentsX: 80,
   segmentsY: 80,
-  breakingTension: 4.4,
-  reinforcementStrength: 8,
+  breakingTension: 2.6, // Increased to prevent breaking during collisions
+  reinforcementStrength: 12, // Increased reinforcement for seams
   enableTensionBreaking: true,
   ballImpactStrength: 0.8,
   ballBreakThreshold: 8.0,
@@ -42,10 +42,10 @@ export const physicsConfig = {
   structuralStiffness: 1.4, // Denim-like stiffness for main structural constraints
   shearStiffness: 1.4, // Denim-like stiffness for diagonal shear constraints
   bendingStiffness: 1.0, // Denim-like stiffness for bending constraints
-  // Self-collision parameters - disabled to prevent artificial waving
-  enableSelfCollision: true, // Disabled to prevent unnatural oscillations
+  // Self-collision parameters - adjusted for stability
+  enableSelfCollision: true,
   selfCollisionDistance: 0.06, // Slightly larger for more efficient spatial partitioning
-  selfCollisionStiffness: 0.6, // Reduced for better stability
+  selfCollisionStiffness: 0.4, // Reduced further for better stability during collisions
   selfCollisionSkipDistance: 2, // Reduced from 3 for more accurate collision detection
   // Friction parameters for particle-to-particle interactions
   particleFriction: 0.6, // Friction coefficient between cloth particles during collision
