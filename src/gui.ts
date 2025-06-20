@@ -1,7 +1,7 @@
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TextureLoader, RepeatWrapping } from 'three';
-import { clothParams, ballConfig, physicsConfig, textureConfig } from './config';
+import { clothParams, ballConfig, physicsConfig, textureConfig, windConfig } from './config';
 import { ClothSimulation } from './cloth';
 import { InteractionHandler } from './interaction';
 
@@ -242,6 +242,37 @@ export class GUIManager {
     frictionFolder
       .add(physicsConfig, 'particleFriction', 0.0, 2.0, 0.1)
       .name('Friction Coefficient');
+    
+    // Wind Controls
+    const windFolder = physicsFolder.addFolder('Wind Simulation');
+    
+    windFolder
+      .add(windConfig, 'enabled')
+      .name('Enable Wind');
+    
+    windFolder
+      .add(windConfig, 'strength', 0.0, 2.0, 0.1)
+      .name('Wind Strength');
+    
+    windFolder
+      .add(windConfig, 'directionX', -1.0, 1.0, 0.1)
+      .name('Wind Direction X');
+    
+    windFolder
+      .add(windConfig, 'directionY', -1.0, 1.0, 0.1)
+      .name('Wind Direction Y');
+    
+    windFolder
+      .add(windConfig, 'directionZ', -1.0, 1.0, 0.1)
+      .name('Wind Direction Z');
+    
+    windFolder
+      .add(windConfig, 'turbulence', 0.0, 1.0, 0.05)
+      .name('Turbulence');
+    
+    windFolder
+      .add(windConfig, 'frequency', 0.1, 3.0, 0.1)
+      .name('Wind Frequency');
   }
 
   private setupGroundControls(clothFolder: GUI): void {

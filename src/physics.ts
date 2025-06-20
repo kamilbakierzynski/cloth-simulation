@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clothParams, physicsConfig } from './config';
+import { clothParams, physicsConfig, windConfig } from './config';
 import type { Particle as IParticle, Constraint } from './types';
 
 export class Particle implements IParticle {
@@ -61,6 +61,26 @@ export class Particle implements IParticle {
     
     // Apply gravity directly
     this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200;
+    
+    // Apply wind forces if enabled
+    if (windConfig.enabled) {
+      const time = Date.now() * 0.001; // Current time in seconds
+      
+      // Calculate wind force with turbulence
+      const turbulenceX = Math.sin(time * windConfig.frequency + this.position.x * 10) * windConfig.turbulence;
+      const turbulenceY = Math.cos(time * windConfig.frequency * 0.7 + this.position.y * 8) * windConfig.turbulence * 0.5;
+      const turbulenceZ = Math.sin(time * windConfig.frequency * 1.3 + this.position.z * 12) * windConfig.turbulence;
+      
+      // Combine base wind direction with turbulence
+      const windForceX = (windConfig.directionX + turbulenceX) * windConfig.strength * deltaTime * deltaTime * 15;
+      const windForceY = (windConfig.directionY + turbulenceY) * windConfig.strength * deltaTime * deltaTime * 15;
+      const windForceZ = (windConfig.directionZ + turbulenceZ) * windConfig.strength * deltaTime * deltaTime * 15;
+      
+      // Apply wind force
+      this.position.x += windForceX;
+      this.position.y += windForceY;
+      this.position.z += windForceZ;
+    }
     
     // Update previous position
     this.previous.x = tempX;

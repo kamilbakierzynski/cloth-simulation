@@ -51,3 +51,13 @@ export const physicsConfig = {
   particleFriction: 0.8, // Friction coefficient between cloth particles during collision
   enableParticleFriction: true, // Enable/disable friction between colliding particles
 };
+
+export const windConfig = {
+  enabled: true, // Enable/disable wind simulation
+  strength: 0.6, // Overall wind strength multiplier
+  directionX: 0.0, // Wind direction X component (-1 to 1)
+  directionY: 0.0, // Wind direction Y component (-1 to 1)
+  directionZ: 0.6, // Wind direction Z component (-1 to 1)
+  turbulence: 0.7, // Amount of turbulence/randomness in wind
+  frequency: 1.0, // Frequency of wind variations
+};
