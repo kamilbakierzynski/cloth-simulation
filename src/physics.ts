@@ -75,8 +75,22 @@ export class Particle implements IParticle {
       
       // Apply bounce and friction directly without intermediate calculations
       const newVelY = -oldVelY * clothParams.groundBounce;
-      const newVelX = (this.position.x - this.previous.x) * clothParams.groundFriction;
-      const newVelZ = (this.position.z - this.previous.z) * clothParams.groundFriction;
+      let newVelX = (this.position.x - this.previous.x);
+      let newVelZ = (this.position.z - this.previous.z);
+      
+      // Apply aggressive friction with static friction threshold
+      const horizontalSpeedSquared = newVelX * newVelX + newVelZ * newVelZ;
+      const staticFrictionThreshold = 0.0001;
+      
+      if (horizontalSpeedSquared < staticFrictionThreshold) {
+        // Static friction - stop completely
+        newVelX = 0;
+        newVelZ = 0;
+      } else {
+        // Kinetic friction
+        newVelX *= clothParams.groundFriction;
+        newVelZ *= clothParams.groundFriction;
+      }
       
       this.previous.x = this.position.x - newVelX;
       this.previous.y = this.position.y - newVelY;
@@ -186,9 +200,20 @@ export function enforceGroundCollisions(particles: Particle[][], segmentsX: numb
         // Apply bounce to vertical velocity component
         tempVelY = Math.abs(tempVelY) * cachedGroundBounce;
         
-        // Apply friction to horizontal velocity components
-        tempVelX *= cachedGroundFriction;
-        tempVelZ *= cachedGroundFriction;
+        // Apply aggressive friction to horizontal velocity components
+        // For very low speeds, apply static friction (complete stop)
+        const horizontalSpeedSquared = tempVelX * tempVelX + tempVelZ * tempVelZ;
+        const staticFrictionThreshold = 0.0001; // Threshold for static friction
+        
+        if (horizontalSpeedSquared < staticFrictionThreshold) {
+          // Apply static friction - stop the particle completely
+          tempVelX = 0;
+          tempVelZ = 0;
+        } else {
+          // Apply kinetic friction
+          tempVelX *= cachedGroundFriction;
+          tempVelZ *= cachedGroundFriction;
+        }
         
         // Update previous position to maintain corrected velocity
         particle.previous.x = particle.position.x - tempVelX;
