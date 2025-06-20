@@ -265,9 +265,8 @@ let cachedParticleFriction = 0;
 let cachedGroundFriction = 0;
 let cachedGroundBounce = 0;
 
-// Temporal optimization for particle friction - check every N frames
+// Temporal optimization for particle friction
 let frictionUpdateCounter = 0;
-const FRICTION_UPDATE_FREQUENCY = 3; // Check particle friction every 3 frames for performance
 
 export function enforceSelfCollisions(particles: Particle[][], segmentsX: number, segmentsY: number): void {
   if (!physicsConfig.enableSelfCollision) return;
@@ -394,8 +393,8 @@ function checkAndResolveCollision(
       particle2.position.z += dirZ * pushDistance;
     }
     
-    // Apply friction between particles if enabled (with temporal optimization)
-    if (physicsConfig.enableParticleFriction && (frictionUpdateCounter % FRICTION_UPDATE_FREQUENCY === 0)) {
+    // Apply friction between particles if enabled
+    if (physicsConfig.enableParticleFriction) {
       // Calculate relative velocity using pre-allocated objects
       frictionVel1.x = particle1.position.x - particle1.previous.x;
       frictionVel1.y = particle1.position.y - particle1.previous.y;
@@ -424,13 +423,13 @@ function checkAndResolveCollision(
                                    frictionTangential.z * frictionTangential.z;
       
       // Use squared threshold for performance (avoid sqrt until necessary)
-      if (tangentialSpeedSquared > 0.000001) { // Threshold to avoid micro-movements (squared)
+      if (tangentialSpeedSquared > 0.0000001) { // Lower threshold for better friction
         // Only compute sqrt when we know we need it
         const tangentialSpeed = Math.sqrt(tangentialSpeedSquared);
         
-        // Early exit if friction magnitude would be negligible
-        const frictionMagnitude = cachedParticleFriction * Math.abs(normalVelComponent) * 0.5;
-        if (frictionMagnitude > 0.0001) { // Only apply significant friction forces
+        // Improved friction magnitude calculation
+        const frictionMagnitude = cachedParticleFriction * Math.abs(normalVelComponent) * 1.0; // Restored full strength
+        if (frictionMagnitude > 0.00001) { // Lower threshold for more responsive friction
           const frictionScale = -frictionMagnitude / tangentialSpeed;
           
           frictionForce.x = frictionTangential.x * frictionScale;
