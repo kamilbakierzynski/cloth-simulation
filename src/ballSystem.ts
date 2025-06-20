@@ -276,6 +276,7 @@ export class BallSystem {
   private breakConstraints(collisionPoint: Vector3, constraints: Constraint[], deltaTime: number): void {
     const baseBreakRadius = clothParams.holeCreationRadius;
     const brokenConstraints = [];
+    let topologyChanged = false;
     
     // Multi-pass breaking for different constraint types to ensure complete holes
     const breakPasses = [
@@ -305,6 +306,7 @@ export class BallSystem {
           if (distanceFactor > adjustedThreshold) {
             constraint.active = false;
             brokenConstraints.push(constraint);
+            topologyChanged = true;
           }
         }
       }
@@ -334,6 +336,7 @@ export class BallSystem {
         if (nearbyBrokenCount >= 2) {
           constraint.active = false;
           brokenConstraints.push(constraint);
+          topologyChanged = true;
         }
       }
     }
@@ -357,6 +360,11 @@ export class BallSystem {
         );
         constraint.p2.addForce(randomForce2, deltaTime);
       }
+    }
+    
+    // Notify cloth simulation if topology changed
+    if (topologyChanged && this.scene.userData.clothSimulation) {
+      this.scene.userData.clothSimulation.topologyChanged = true;
     }
   }
 

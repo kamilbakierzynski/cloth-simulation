@@ -63,13 +63,13 @@ export class Particle implements IParticle {
     this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200;
     
     // Apply wind forces if enabled
-    if (windConfig.enabled) {
+    if (windConfig.enabled && windConfig.strength > 0.01) {
       const time = Date.now() * 0.001; // Current time in seconds
       
-      // Calculate wind force with turbulence
-      const turbulenceX = Math.sin(time * windConfig.frequency + this.position.x * 10) * windConfig.turbulence;
-      const turbulenceY = Math.cos(time * windConfig.frequency * 0.7 + this.position.y * 8) * windConfig.turbulence * 0.5;
-      const turbulenceZ = Math.sin(time * windConfig.frequency * 1.3 + this.position.z * 12) * windConfig.turbulence;
+      // Calculate wind force with turbulence - optimized
+      const turbulenceX = Math.sin(time * windConfig.frequency + this.position.x * 5) * windConfig.turbulence;
+      const turbulenceY = Math.cos(time * windConfig.frequency * 0.7 + this.position.y * 4) * windConfig.turbulence * 0.5;
+      const turbulenceZ = Math.sin(time * windConfig.frequency * 1.3 + this.position.z * 6) * windConfig.turbulence;
       
       // Combine base wind direction with turbulence
       const windForceX = (windConfig.directionX + turbulenceX) * windConfig.strength * deltaTime * deltaTime * 15;
@@ -135,9 +135,14 @@ export function satisfyConstraints(constraints: Constraint[]): void {
     const distanceSquared = dx * dx + dy * dy + dz * dz;
     if (distanceSquared < 0.000001) continue; // Avoid division by zero
     
+    // Early exit optimization - skip small corrections
+    const restDistanceSquared = restDistance * restDistance;
+    const errorSquared = Math.abs(distanceSquared - restDistanceSquared);
+    if (errorSquared < 0.000001) continue; // Skip tiny corrections
+    
     const distance = Math.sqrt(distanceSquared);
     
-    // Calculate tension (how much the constraint is stretched)
+    // Calculate tension (how much the constraint is stretched) - optimized
     constraint.tension = Math.abs(distance - restDistance) / restDistance;
     
     // Break constraint if tension is too high
@@ -152,31 +157,24 @@ export function satisfyConstraints(constraints: Constraint[]): void {
       }
     }
     
-    // Skip small corrections to improve performance
-    const error = Math.abs(distance - restDistance);
-    if (error < 0.001) continue; // Reduced threshold for more responsive constraints
-    
-    // Apply different stiffness based on constraint type
-    let stiffness = physicsConfig.constraintCorrectionFactor;
+    // Apply different stiffness based on constraint type - cached multipliers
+    let stiffnessMultiplier = 1.0;
     if ('type' in constraint) {
       switch (constraint.type) {
         case 'shear':
-          stiffness *= physicsConfig.shearStiffness;
+          stiffnessMultiplier = physicsConfig.shearStiffness;
           break;
         case 'bending':
-          stiffness *= physicsConfig.bendingStiffness;
+          stiffnessMultiplier = physicsConfig.bendingStiffness;
           break;
         case 'structural':
-          stiffness *= physicsConfig.structuralStiffness;
-          break;
-        default:
-          // Use full stiffness for unknown constraint types
+          stiffnessMultiplier = physicsConfig.structuralStiffness;
           break;
       }
     }
     
     // Apply constraint correction using optimized math
-    const correctionFactor = stiffness * (1 - restDistance / distance);
+    const correctionFactor = physicsConfig.constraintCorrectionFactor * stiffnessMultiplier * (1 - restDistance / distance);
     const correctionX = dx * correctionFactor;
     const correctionY = dy * correctionFactor;
     const correctionZ = dz * correctionFactor;
@@ -274,8 +272,9 @@ const FRICTION_UPDATE_FREQUENCY = 3; // Check particle friction every 3 frames f
 export function enforceSelfCollisions(particles: Particle[][], segmentsX: number, segmentsY: number): void {
   if (!physicsConfig.enableSelfCollision) return;
   
-  // Update friction counter for temporal optimization
+  // Reduce frequency of self-collision checks for performance
   frictionUpdateCounter++;
+  if (frictionUpdateCounter % 2 !== 0) return; // Run every other frame
   
   // Update cached friction values for better performance
   cachedParticleFriction = physicsConfig.particleFriction;
@@ -286,9 +285,9 @@ export function enforceSelfCollisions(particles: Particle[][], segmentsX: number
   const skipDistance = physicsConfig.selfCollisionSkipDistance;
   
   // Update grid cell size to be larger than collision distance for efficiency
-  gridCellSize = collisionDistance * 2;
+  gridCellSize = collisionDistance * 3; // Increased for fewer cells
   
-  // Clear and rebuild spatial grid
+  // Clear and rebuild spatial grid with pooled objects
   spatialGrid.clear();
   
   // Add all particles to spatial grid
