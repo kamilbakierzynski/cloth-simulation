@@ -26,7 +26,6 @@ export class GUIManager {
     this.setupCameraControls();
     this.setupClothControls();
     this.setupInteractionControls();
-    this.setupPersistence();
     this.setupResetButtons();
   }
 
@@ -110,21 +109,8 @@ export class GUIManager {
     interactionFolder.open();
   }
 
-  private setupPersistence(): void {
-    this.gui.onFinishChange(() => {
-      const guiState = this.gui.save();
-      localStorage.setItem('guiState', JSON.stringify(guiState));
-    });
-
-    const guiState = localStorage.getItem('guiState');
-    if (guiState) {
-      this.gui.load(JSON.parse(guiState));
-    }
-  }
-
   private setupResetButtons(): void {
     const resetGui = () => {
-      localStorage.removeItem('guiState');
       this.gui.reset();
     };
     this.gui.add({ resetGui }, 'resetGui').name('RESET GUI');
