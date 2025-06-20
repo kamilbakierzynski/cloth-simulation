@@ -312,5 +312,49 @@ function checkAndResolveCollision(
       particle2.position.y += dirY * pushDistance;
       particle2.position.z += dirZ * pushDistance;
     }
+    
+    // Apply friction between particles if enabled
+    if (physicsConfig.enableParticleFriction) {
+      // Calculate relative velocity
+      const vel1 = new Vector3(
+        particle1.position.x - particle1.previous.x,
+        particle1.position.y - particle1.previous.y,
+        particle1.position.z - particle1.previous.z
+      );
+      const vel2 = new Vector3(
+        particle2.position.x - particle2.previous.x,
+        particle2.position.y - particle2.previous.y,
+        particle2.position.z - particle2.previous.z
+      );
+      
+      // Relative velocity
+      const relativeVel = vel1.clone().sub(vel2);
+      
+      // Collision normal
+      const normal = new Vector3(dirX, dirY, dirZ);
+      
+      // Tangential component of relative velocity (perpendicular to normal)
+      const normalVelComponent = relativeVel.dot(normal);
+      const tangentialVel = relativeVel.clone().sub(normal.clone().multiplyScalar(normalVelComponent));
+      
+      // Apply friction force if there's tangential movement
+      const tangentialSpeed = tangentialVel.length();
+      if (tangentialSpeed > 0.001) { // Threshold to avoid micro-movements
+        const frictionMagnitude = physicsConfig.particleFriction * Math.abs(normalVelComponent) * 0.5;
+        const frictionForce = tangentialVel.clone().normalize().multiplyScalar(-frictionMagnitude);
+        
+        // Apply friction forces to both particles (opposite directions)
+        if (!particle1.pinned) {
+          particle1.previous.x -= frictionForce.x;
+          particle1.previous.y -= frictionForce.y;
+          particle1.previous.z -= frictionForce.z;
+        }
+        if (!particle2.pinned) {
+          particle2.previous.x += frictionForce.x;
+          particle2.previous.y += frictionForce.y;
+          particle2.previous.z += frictionForce.z;
+        }
+      }
+    }
   }
 }
