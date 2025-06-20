@@ -63,11 +63,48 @@
       const urlParams = new URLSearchParams(window.location.search);
       const mode = urlParams.get('mode') || 'simple'; // Default to simple if no param
       
-      // Load the appropriate script based on URL parameter
-      const script = document.createElement('script');
-      script.type = 'module';
-      script.src = mode === 'complex' ? '/src/complex/scene.ts' : '/src/simple/scene.ts';
-      document.body.appendChild(script);
+      // Function to load the appropriate script
+      async function loadScript() {
+        // Check if we're in production by trying to fetch the manifest
+        try {
+          const manifestResponse = await fetch('/.vite/manifest.json');
+          if (manifestResponse.ok) {
+            // Production mode - use manifest to get correct asset paths
+            const manifest = await manifestResponse.json();
+            const entryKey = mode === 'complex' ? 'src/complex/scene.ts' : 'src/simple/scene.ts';
+            const entry = manifest[entryKey];
+            
+            if (entry) {
+              // Load CSS first
+              if (entry.css) {
+                entry.css.forEach(cssFile => {
+                  const link = document.createElement('link');
+                  link.rel = 'stylesheet';
+                  link.href = '/' + cssFile;
+                  document.head.appendChild(link);
+                });
+              }
+              
+              // Load the main script
+              const script = document.createElement('script');
+              script.type = 'module';
+              script.src = '/' + entry.file;
+              document.body.appendChild(script);
+            }
+          } else {
+            throw new Error('Manifest not found');
+          }
+        } catch (error) {
+          // Development mode - use direct TypeScript paths
+          const script = document.createElement('script');
+          script.type = 'module';
+          script.src = mode === 'complex' ? '/src/complex/scene.ts' : '/src/simple/scene.ts';
+          document.body.appendChild(script);
+        }
+      }
+      
+      // Load the script
+      loadScript();
       
       // Update button states based on current mode
       const simpleBtn = document.getElementById('simple-btn');
