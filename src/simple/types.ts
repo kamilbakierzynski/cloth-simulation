@@ -1,0 +1,33 @@
+// Types and interfaces for the cloth simulation
+import { Vector3 } from 'three';
+
+export interface Constraint {
+  p1: Particle;
+  p2: Particle;
+  restDistance: number;
+  active: boolean;
+  tension: number;
+  reinforced: boolean;
+}
+
+export interface Particle {
+  position: Vector3;
+  previous: Vector3;
+  original: Vector3;
+  mass: number;
+  pinned: boolean;
+  addForce(force: Vector3, deltaTime?: number): void;
+  integrate(deltaTime?: number): void;
+}
+
+export type WindPhase = 'calm' | 'gentle' | 'building' | 'gust' | 'dying';
+
+export interface MouseState {
+  x: number;
+  y: number;
+}
+
+export interface InteractionState {
+  scissorsMode: boolean;
+  isMouseDown: boolean;
+}
