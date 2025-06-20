@@ -1,5 +1,4 @@
 import { WebGLRenderer } from 'three';
-
 export function resizeRendererToDisplaySize(renderer: WebGLRenderer) {
   const canvas = renderer.domElement;
   const width = canvas.clientWidth;
