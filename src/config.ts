@@ -41,15 +41,15 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.06,
-  damping: 0.3, // Higher damping reduces oscillations and stabilizes cloth behavior
+  gravity: 0.08, // Increased gravity for more natural falling speed
+  damping: 0.65, // Balanced damping - prevents waving but allows natural motion
   constraintIterations: 6, // Reduced from 8 for better performance
-  constraintCorrectionFactor: 0.6, // Controls how aggressively constraints are corrected each iteration
+  constraintCorrectionFactor: 0.5, // Balanced constraint correction
   structuralStiffness: 1.2, // Denim-like stiffness for main structural constraints
   shearStiffness: 1.2, // Denim-like stiffness for diagonal shear constraints
   bendingStiffness: 1.0, // Denim-like stiffness for bending constraints
-  // Self-collision parameters - optimized for performance
-  enableSelfCollision: true,
+  // Self-collision parameters - disabled to prevent artificial waving
+  enableSelfCollision: false, // Disabled to prevent unnatural oscillations
   selfCollisionDistance: 0.06, // Slightly larger for more efficient spatial partitioning
   selfCollisionStiffness: 0.6, // Reduced for better stability
   selfCollisionSkipDistance: 2, // Reduced from 3 for more accurate collision detection

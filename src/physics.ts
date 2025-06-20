@@ -32,17 +32,17 @@ export class Particle implements IParticle {
     const tempY = this.position.y;
     const tempZ = this.position.z;
     
-    // Optimized damping calculation
-    const dampingFactor = 1.0 - physicsConfig.damping * deltaTime * 5.0;
+    // Optimized damping calculation - balanced for natural motion
+    const dampingFactor = 1.0 - physicsConfig.damping * deltaTime * 6.0; // Balanced damping multiplier
     
     // Calculate velocity with damping
     const velX = (this.position.x - this.previous.x) * dampingFactor;
     const velY = (this.position.y - this.previous.y) * dampingFactor;
     const velZ = (this.position.z - this.previous.z) * dampingFactor;
     
-    // Velocity limiting to prevent instability
+    // Velocity limiting to prevent instability - increased for natural motion
     const velMagnitudeSquared = velX * velX + velY * velY + velZ * velZ;
-    const maxVelocitySquared = 0.004; // Squared max velocity for performance
+    const maxVelocitySquared = 0.012; // Increased max velocity for more natural falling motion
     
     if (velMagnitudeSquared > maxVelocitySquared) {
       const scale = Math.sqrt(maxVelocitySquared / velMagnitudeSquared);
@@ -116,7 +116,7 @@ export function satisfyConstraints(constraints: Constraint[]): void {
     
     // Skip small corrections to improve performance
     const error = Math.abs(distance - restDistance);
-    if (error < 0.002) continue; // Increased threshold for better performance
+    if (error < 0.001) continue; // Reduced threshold for more responsive constraints
     
     // Apply different stiffness based on constraint type
     let stiffness = physicsConfig.constraintCorrectionFactor;
