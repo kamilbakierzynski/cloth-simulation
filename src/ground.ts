@@ -13,21 +13,21 @@ export class GroundPlane {
     if (this.groundPlane) {
       this.scene.remove(this.groundPlane);
     }
-    
+
     const groundGeometry = new PlaneGeometry(8, 8);
-    const groundMaterial = new MeshBasicMaterial({ 
-      color: 0x444444, 
-      transparent: true, 
+    const groundMaterial = new MeshBasicMaterial({
+      color: 0x444444,
+      transparent: true,
       opacity: 0.3,
-      side: DoubleSide
+      side: DoubleSide,
     });
-    
+
     this.groundPlane = new Mesh(groundGeometry, groundMaterial);
     this.groundPlane.rotation.x = -Math.PI / 2;
     this.groundPlane.position.y = clothParams.groundHeight;
     this.groundPlane.name = 'groundPlane';
     this.scene.add(this.groundPlane);
-    
+
     return this.groundPlane;
   }
 

@@ -24,28 +24,26 @@ export class Particle implements IParticle {
 
   integrate(deltaTime: number = 0.016): void {
     if (this.pinned) return;
-    
+
     const temp = this.position.clone();
-    
+
     const dampingFactor = Math.exp(-physicsConfig.damping * deltaTime);
-    
-    this.position.add(
-      this.position.clone().sub(this.previous).multiplyScalar(dampingFactor)
-    );
-    
+
+    this.position.add(this.position.clone().sub(this.previous).multiplyScalar(dampingFactor));
+
     this.position.y -= physicsConfig.gravity * deltaTime * deltaTime * 200;
     this.previous.copy(temp);
-    
+
     if (clothParams.enableGroundCollision && this.position.y < clothParams.groundHeight) {
       const velocity = this.position.clone().sub(this.previous);
-      
+
       this.position.y = clothParams.groundHeight;
-      
+
       velocity.y *= -clothParams.groundBounce;
-      
+
       velocity.x *= clothParams.groundFriction;
       velocity.z *= clothParams.groundFriction;
-      
+
       this.previous.copy(this.position.clone().sub(velocity));
     }
   }
@@ -54,25 +52,25 @@ export class Particle implements IParticle {
 export function satisfyConstraints(constraints: Constraint[]): void {
   for (const constraint of constraints) {
     if (!constraint.active) continue;
-    
+
     const { p1, p2, restDistance } = constraint;
     const diff = p2.position.clone().sub(p1.position);
     const currentDist = diff.length();
     if (currentDist === 0) continue;
-    
+
     constraint.tension = Math.abs(currentDist - restDistance) / restDistance;
-    
+
     if (clothParams.enableTensionBreaking) {
-      const breakingTension = constraint.reinforced 
-        ? clothParams.breakingTension * clothParams.reinforcementStrength 
+      const breakingTension = constraint.reinforced
+        ? clothParams.breakingTension * clothParams.reinforcementStrength
         : clothParams.breakingTension;
-        
+
       if (constraint.tension > breakingTension) {
         constraint.active = false;
         continue;
       }
     }
-    
+
     const correction = diff.multiplyScalar(
       physicsConfig.constraintCorrectionFactor * (1 - restDistance / currentDist)
     );

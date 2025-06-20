@@ -10,7 +10,11 @@ export class GUIManager {
   private interactionHandler: InteractionHandler;
   private cameraControls: OrbitControls;
 
-  constructor(clothSimulation: ClothSimulation, interactionHandler: InteractionHandler, cameraControls: OrbitControls) {
+  constructor(
+    clothSimulation: ClothSimulation,
+    interactionHandler: InteractionHandler,
+    cameraControls: OrbitControls
+  ) {
     this.clothSimulation = clothSimulation;
     this.interactionHandler = interactionHandler;
     this.cameraControls = cameraControls;
@@ -34,93 +38,67 @@ export class GUIManager {
 
   private setupClothControls(): void {
     const clothFolder = this.gui.addFolder('Cloth');
-    
+
     clothFolder
       .add(clothParams, 'segmentsX', 2, 100, 1)
       .name('Segments X')
       .onFinishChange(() => this.clothSimulation.recreate());
-      
+
     clothFolder
       .add(clothParams, 'segmentsY', 2, 100, 1)
       .name('Segments Y')
       .onFinishChange(() => this.clothSimulation.recreate());
-      
-    clothFolder
-      .add(clothParams, 'breakingTension', 0.1, 1.0, 0.01)
-      .name('Breaking Tension');
-      
-    clothFolder
-      .add(clothParams, 'reinforcementStrength', 1.0, 10.0, 0.1)
-      .name('Seam Strength');
-      
-    clothFolder
-      .add(clothParams, 'showTensionColors')
-      .name('Show Tension Colors');
-      
-    clothFolder
-      .add(clothParams, 'enableTensionBreaking')
-      .name('Enable Tension Breaking');
+
+    clothFolder.add(clothParams, 'breakingTension', 0.1, 1.0, 0.01).name('Breaking Tension');
+
+    clothFolder.add(clothParams, 'reinforcementStrength', 1.0, 10.0, 0.1).name('Seam Strength');
+
+    clothFolder.add(clothParams, 'showTensionColors').name('Show Tension Colors');
+
+    clothFolder.add(clothParams, 'enableTensionBreaking').name('Enable Tension Breaking');
 
     this.setupWindControls(clothFolder);
     this.setupGroundControls(clothFolder);
-    
+
     clothFolder.open();
   }
 
   private setupWindControls(clothFolder: GUI): void {
     const windFolder = clothFolder.addFolder('Wind Simulation');
-    
+
     windFolder
       .add(clothParams, 'enableWind')
       .name('Enable Wind')
       .onChange(() => this.clothSimulation.resetWind());
-      
-    windFolder
-      .add(clothParams, 'windStrength', 0.0, 2.0, 0.1)
-      .name('Wind Strength');
-      
-    windFolder
-      .add(clothParams, 'windDirectionX', -1.0, 1.0, 0.1)
-      .name('Wind Direction X');
-      
-    windFolder
-      .add(clothParams, 'windDirectionZ', -1.0, 1.0, 0.1)
-      .name('Wind Direction Z');
-      
-    windFolder
-      .add(clothParams, 'windVariability', 0.0, 1.0, 0.1)
-      .name('Wind Variability');
-      
-    windFolder
-      .add(clothParams, 'windGusts')
-      .name('Enable Wind Gusts');
+
+    windFolder.add(clothParams, 'windStrength', 0.0, 2.0, 0.1).name('Wind Strength');
+
+    windFolder.add(clothParams, 'windDirectionX', -1.0, 1.0, 0.1).name('Wind Direction X');
+
+    windFolder.add(clothParams, 'windDirectionZ', -1.0, 1.0, 0.1).name('Wind Direction Z');
+
+    windFolder.add(clothParams, 'windVariability', 0.0, 1.0, 0.1).name('Wind Variability');
+
+    windFolder.add(clothParams, 'windGusts').name('Enable Wind Gusts');
   }
 
   private setupGroundControls(clothFolder: GUI): void {
     const groundFolder = clothFolder.addFolder('Ground Collision');
-    
-    groundFolder
-      .add(clothParams, 'enableGroundCollision')
-      .name('Enable Ground Collision');
-      
-    groundFolder
-      .add(clothParams, 'groundHeight', -2.0, 2.0, 0.1)
-      .name('Ground Height');
-      
-    groundFolder
-      .add(clothParams, 'groundBounce', 0.0, 1.0, 0.01)
-      .name('Ground Bounce');
-      
-    groundFolder
-      .add(clothParams, 'groundFriction', 0.0, 1.0, 0.01)
-      .name('Ground Friction');
+
+    groundFolder.add(clothParams, 'enableGroundCollision').name('Enable Ground Collision');
+
+    groundFolder.add(clothParams, 'groundHeight', -2.0, 2.0, 0.1).name('Ground Height');
+
+    groundFolder.add(clothParams, 'groundBounce', 0.0, 1.0, 0.01).name('Ground Bounce');
+
+    groundFolder.add(clothParams, 'groundFriction', 0.0, 1.0, 0.01).name('Ground Friction');
   }
 
   private setupInteractionControls(): void {
     const interactionFolder = this.gui.addFolder('Interaction');
-    
+
     const state = this.interactionHandler.getState();
-    
+
     interactionFolder
       .add({ scissorsMode: state.scissorsMode }, 'scissorsMode')
       .name('Scissors Mode')
@@ -128,7 +106,7 @@ export class GUIManager {
         this.interactionHandler.setScissorsMode(value);
         this.updateCameraControls();
       });
-    
+
     interactionFolder.open();
   }
 

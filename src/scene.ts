@@ -35,21 +35,21 @@ animate();
 function init(): void {
   canvas = document.querySelector(`canvas#${CANVAS_ID}`)!;
   canvas.style.cursor = 'crosshair';
-  
-  renderer = new WebGLRenderer({ 
-    canvas, 
-    antialias: true, 
+
+  renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
     alpha: true,
-    powerPreference: "high-performance",
+    powerPreference: 'high-performance',
     logarithmicDepthBuffer: true,
-    precision: "highp"
+    precision: 'highp',
   });
-  
+
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  
+
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
-  
+
   renderer.setClearColor(0x000000, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -70,9 +70,9 @@ function init(): void {
   document.body.appendChild(stats.dom);
 
   clothSimulation = new ClothSimulation(scene);
-  
+
   interactionHandler = new InteractionHandler(canvas, camera, clothSimulation);
-  
+
   new GUIManager(clothSimulation, interactionHandler, cameraControls);
 }
 
@@ -83,11 +83,11 @@ function animate(currentTime: number = 0): void {
 
   const deltaTime = lastTime ? currentTime - lastTime : 16.67;
   lastTime = currentTime;
-  
+
   const clampedDeltaTime = Math.min(deltaTime, 33.33);
-  
+
   frameTimeAccumulator += clampedDeltaTime;
-  
+
   let simulationSteps = 0;
   while (frameTimeAccumulator >= targetFrameTime && simulationSteps < 4) {
     const fixedDt = targetFrameTime / 1000;
@@ -104,6 +104,6 @@ function animate(currentTime: number = 0): void {
 
   cameraControls.update();
   renderer.render(scene, camera);
-  
+
   stats.end();
 }

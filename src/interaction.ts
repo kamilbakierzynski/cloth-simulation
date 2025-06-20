@@ -6,7 +6,7 @@ export class InteractionHandler {
   private mouse: MouseState = { x: 0, y: 0 };
   private state: InteractionState = {
     scissorsMode: true,
-    isMouseDown: false
+    isMouseDown: false,
   };
   private canvas: HTMLElement;
   private camera: PerspectiveCamera;
@@ -20,9 +20,9 @@ export class InteractionHandler {
   }
 
   private setupEventListeners(): void {
-    this.canvas.addEventListener('mousemove', (event) => this.onMouseMove(event));
-    this.canvas.addEventListener('mousedown', (event) => this.onMouseDown(event));
-    this.canvas.addEventListener('mouseup', (event) => this.onMouseUp(event));
+    this.canvas.addEventListener('mousemove', event => this.onMouseMove(event));
+    this.canvas.addEventListener('mousedown', event => this.onMouseDown(event));
+    this.canvas.addEventListener('mouseup', event => this.onMouseUp(event));
     this.canvas.addEventListener('mouseleave', () => this.onMouseLeave());
   }
 
@@ -30,7 +30,7 @@ export class InteractionHandler {
     const rect = this.canvas.getBoundingClientRect();
     this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    
+
     if (this.state.scissorsMode && this.state.isMouseDown) {
       this.cutCloth();
     }
