@@ -15,8 +15,8 @@ export const clothParams = {
   height: 2,
   segmentsX: 80,
   segmentsY: 80,
-  breakingTension: 2.6, // Increased to prevent breaking during collisions
-  reinforcementStrength: 12, // Increased reinforcement for seams
+  breakingTension: 2.6,
+  reinforcementStrength: 12,
   enableTensionBreaking: true,
   enableGroundCollision: true,
   groundHeight: 0.4,
@@ -25,29 +25,27 @@ export const clothParams = {
 };
 
 export const physicsConfig = {
-  gravity: 0.06, // Increased gravity for more natural falling speed
-  damping: 0.4, // Balanced damping - prevents waving but allows natural motion
-  constraintIterations: 6, // Reduced from 8 for better performance
-  constraintCorrectionFactor: 0.5, // Balanced constraint correction
-  structuralStiffness: 1.4, // Denim-like stiffness for main structural constraints
-  shearStiffness: 1.4, // Denim-like stiffness for diagonal shear constraints
-  bendingStiffness: 1.0, // Denim-like stiffness for bending constraints
-  // Self-collision parameters - adjusted for stability
+  gravity: 0.06,
+  damping: 0.4,
+  constraintIterations: 6,
+  constraintCorrectionFactor: 0.5,
+  structuralStiffness: 1.4,
+  shearStiffness: 1.4,
+  bendingStiffness: 1.0,
   enableSelfCollision: true,
-  selfCollisionDistance: 0.06, // Slightly larger for more efficient spatial partitioning
-  selfCollisionStiffness: 0.4, // Reduced further for better stability during collisions
-  selfCollisionSkipDistance: 2, // Reduced from 3 for more accurate collision detection
-  // Friction parameters for particle-to-particle interactions
-  particleFriction: 0.6, // Friction coefficient between cloth particles during collision
-  enableParticleFriction: true, // Enable/disable friction between colliding particles
+  selfCollisionDistance: 0.06,
+  selfCollisionStiffness: 0.4,
+  selfCollisionSkipDistance: 2,
+  particleFriction: 0.6,
+  enableParticleFriction: true,
 };
 
 export const windConfig = {
-  enabled: true, // Enable/disable wind simulation
-  strength: 0.6, // Overall wind strength multiplier
-  directionX: 0.2, // Wind direction X component (-1 to 1)
-  directionY: 0.0, // Wind direction Y component (-1 to 1)
-  directionZ: 0.5, // Wind direction Z component (-1 to 1)
-  turbulence: 0.8, // Amount of turbulence/randomness in wind
-  frequency: 1.5, // Frequency of wind variations
+  enabled: true,
+  strength: 0.6,
+  directionX: 0.2,
+  directionY: 0.0,
+  directionZ: 0.5,
+  turbulence: 0.8,
+  frequency: 1.5,
 };
