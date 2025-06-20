@@ -35,7 +35,7 @@ export const ballConfig = {
 };
 
 export const physicsConfig = {
-  gravity: 0.08, // Increased gravity for more natural falling speed
+  gravity: 0.06, // Increased gravity for more natural falling speed
   damping: 0.4, // Balanced damping - prevents waving but allows natural motion
   constraintIterations: 6, // Reduced from 8 for better performance
   constraintCorrectionFactor: 0.5, // Balanced constraint correction
