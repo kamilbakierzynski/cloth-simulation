@@ -19,8 +19,11 @@ export class Particle implements IParticle {
     if (!this.pinned) {
       // Apply force directly - force should already be scaled for the time step
       this.position.add(force);
-      // Reduced momentum transfer for more cloth-like behavior
-      this.previous.sub(force.clone().multiplyScalar(0.05));
+      // Optimized momentum transfer without Vector3 allocation
+      const momentumScale = 0.05;
+      this.previous.x -= force.x * momentumScale;
+      this.previous.y -= force.y * momentumScale;
+      this.previous.z -= force.z * momentumScale;
     }
   }
 
@@ -64,19 +67,20 @@ export class Particle implements IParticle {
     this.previous.y = tempY;
     this.previous.z = tempZ;
     
-    // Optimized ground collision
+    // Optimized ground collision with efficient friction calculation
     if (clothParams.enableGroundCollision && this.position.y < clothParams.groundHeight + 0.001) {
-      const velY = this.position.y - this.previous.y;
+      // Cache the old velocity Y component for bounce calculation
+      const oldVelY = this.position.y - this.previous.y;
       this.position.y = clothParams.groundHeight + 0.001;
       
-      // Apply bounce and friction
-      const newVelY = -velY * clothParams.groundBounce;
-      const velX = (this.position.x - this.previous.x) * clothParams.groundFriction;
-      const velZ = (this.position.z - this.previous.z) * clothParams.groundFriction;
+      // Apply bounce and friction directly without intermediate calculations
+      const newVelY = -oldVelY * clothParams.groundBounce;
+      const newVelX = (this.position.x - this.previous.x) * clothParams.groundFriction;
+      const newVelZ = (this.position.z - this.previous.z) * clothParams.groundFriction;
       
-      this.previous.x = this.position.x - velX;
+      this.previous.x = this.position.x - newVelX;
       this.previous.y = this.position.y - newVelY;
-      this.previous.z = this.position.z - velZ;
+      this.previous.z = this.position.z - newVelZ;
     }
   }
 }
@@ -159,6 +163,10 @@ export function satisfyConstraints(constraints: Constraint[]): void {
 export function enforceGroundCollisions(particles: Particle[][], segmentsX: number, segmentsY: number): void {
   if (!clothParams.enableGroundCollision) return;
   
+  // Update cached ground friction values for better performance
+  cachedGroundFriction = clothParams.groundFriction;
+  cachedGroundBounce = clothParams.groundBounce;
+  
   const groundMargin = 0.001; // Small margin to prevent particles from getting stuck at exact ground level
   const effectiveGroundHeight = clothParams.groundHeight + groundMargin;
   
@@ -167,21 +175,25 @@ export function enforceGroundCollisions(particles: Particle[][], segmentsX: numb
       const particle = particles[y][x];
       
       if (particle.position.y < effectiveGroundHeight) {
-        // Calculate velocity from previous position
-        const velocity = particle.position.clone().sub(particle.previous);
+        // Calculate velocity components directly without Vector3 allocation
+        tempVelX = particle.position.x - particle.previous.x;
+        tempVelY = particle.position.y - particle.previous.y;
+        tempVelZ = particle.position.z - particle.previous.z;
         
         // Position correction - place particle slightly above ground
         particle.position.y = effectiveGroundHeight;
         
         // Apply bounce to vertical velocity component
-        velocity.y = Math.abs(velocity.y) * clothParams.groundBounce;
+        tempVelY = Math.abs(tempVelY) * cachedGroundBounce;
         
         // Apply friction to horizontal velocity components
-        velocity.x *= clothParams.groundFriction;
-        velocity.z *= clothParams.groundFriction;
+        tempVelX *= cachedGroundFriction;
+        tempVelZ *= cachedGroundFriction;
         
         // Update previous position to maintain corrected velocity
-        particle.previous.copy(particle.position.clone().sub(velocity));
+        particle.previous.x = particle.position.x - tempVelX;
+        particle.previous.y = particle.position.y - tempVelY;
+        particle.previous.z = particle.position.z - tempVelZ;
       }
     }
   }
@@ -195,8 +207,33 @@ interface SpatialCell {
 let spatialGrid: Map<string, SpatialCell> = new Map();
 let gridCellSize = 0.1; // Will be set based on collision distance
 
+// Pre-allocated objects for friction calculations to avoid GC pressure
+const frictionVel1 = { x: 0, y: 0, z: 0 };
+const frictionVel2 = { x: 0, y: 0, z: 0 };
+const frictionRelVel = { x: 0, y: 0, z: 0 };
+const frictionTangential = { x: 0, y: 0, z: 0 };
+const frictionForce = { x: 0, y: 0, z: 0 };
+
+// Reusable temp variables for velocity calculations
+let tempVelX = 0, tempVelY = 0, tempVelZ = 0;
+
+// Cache commonly used friction values to avoid repeated property access
+let cachedParticleFriction = 0;
+let cachedGroundFriction = 0;
+let cachedGroundBounce = 0;
+
+// Temporal optimization for particle friction - check every N frames
+let frictionUpdateCounter = 0;
+const FRICTION_UPDATE_FREQUENCY = 3; // Check particle friction every 3 frames for performance
+
 export function enforceSelfCollisions(particles: Particle[][], segmentsX: number, segmentsY: number): void {
   if (!physicsConfig.enableSelfCollision) return;
+  
+  // Update friction counter for temporal optimization
+  frictionUpdateCounter++;
+  
+  // Update cached friction values for better performance
+  cachedParticleFriction = physicsConfig.particleFriction;
   
   const collisionDistance = physicsConfig.selfCollisionDistance;
   const collisionDistanceSquared = collisionDistance * collisionDistance;
@@ -313,46 +350,60 @@ function checkAndResolveCollision(
       particle2.position.z += dirZ * pushDistance;
     }
     
-    // Apply friction between particles if enabled
-    if (physicsConfig.enableParticleFriction) {
-      // Calculate relative velocity
-      const vel1 = new Vector3(
-        particle1.position.x - particle1.previous.x,
-        particle1.position.y - particle1.previous.y,
-        particle1.position.z - particle1.previous.z
-      );
-      const vel2 = new Vector3(
-        particle2.position.x - particle2.previous.x,
-        particle2.position.y - particle2.previous.y,
-        particle2.position.z - particle2.previous.z
-      );
+    // Apply friction between particles if enabled (with temporal optimization)
+    if (physicsConfig.enableParticleFriction && (frictionUpdateCounter % FRICTION_UPDATE_FREQUENCY === 0)) {
+      // Calculate relative velocity using pre-allocated objects
+      frictionVel1.x = particle1.position.x - particle1.previous.x;
+      frictionVel1.y = particle1.position.y - particle1.previous.y;
+      frictionVel1.z = particle1.position.z - particle1.previous.z;
+      
+      frictionVel2.x = particle2.position.x - particle2.previous.x;
+      frictionVel2.y = particle2.position.y - particle2.previous.y;
+      frictionVel2.z = particle2.position.z - particle2.previous.z;
       
       // Relative velocity
-      const relativeVel = vel1.clone().sub(vel2);
+      frictionRelVel.x = frictionVel1.x - frictionVel2.x;
+      frictionRelVel.y = frictionVel1.y - frictionVel2.y;
+      frictionRelVel.z = frictionVel1.z - frictionVel2.z;
       
-      // Collision normal
-      const normal = new Vector3(dirX, dirY, dirZ);
+      // Normal velocity component (dot product with collision normal)
+      const normalVelComponent = frictionRelVel.x * dirX + frictionRelVel.y * dirY + frictionRelVel.z * dirZ;
       
       // Tangential component of relative velocity (perpendicular to normal)
-      const normalVelComponent = relativeVel.dot(normal);
-      const tangentialVel = relativeVel.clone().sub(normal.clone().multiplyScalar(normalVelComponent));
+      frictionTangential.x = frictionRelVel.x - dirX * normalVelComponent;
+      frictionTangential.y = frictionRelVel.y - dirY * normalVelComponent;
+      frictionTangential.z = frictionRelVel.z - dirZ * normalVelComponent;
       
       // Apply friction force if there's tangential movement
-      const tangentialSpeed = tangentialVel.length();
-      if (tangentialSpeed > 0.001) { // Threshold to avoid micro-movements
-        const frictionMagnitude = physicsConfig.particleFriction * Math.abs(normalVelComponent) * 0.5;
-        const frictionForce = tangentialVel.clone().normalize().multiplyScalar(-frictionMagnitude);
+      const tangentialSpeedSquared = frictionTangential.x * frictionTangential.x + 
+                                   frictionTangential.y * frictionTangential.y + 
+                                   frictionTangential.z * frictionTangential.z;
+      
+      // Use squared threshold for performance (avoid sqrt until necessary)
+      if (tangentialSpeedSquared > 0.000001) { // Threshold to avoid micro-movements (squared)
+        // Only compute sqrt when we know we need it
+        const tangentialSpeed = Math.sqrt(tangentialSpeedSquared);
         
-        // Apply friction forces to both particles (opposite directions)
-        if (!particle1.pinned) {
-          particle1.previous.x -= frictionForce.x;
-          particle1.previous.y -= frictionForce.y;
-          particle1.previous.z -= frictionForce.z;
-        }
-        if (!particle2.pinned) {
-          particle2.previous.x += frictionForce.x;
-          particle2.previous.y += frictionForce.y;
-          particle2.previous.z += frictionForce.z;
+        // Early exit if friction magnitude would be negligible
+        const frictionMagnitude = cachedParticleFriction * Math.abs(normalVelComponent) * 0.5;
+        if (frictionMagnitude > 0.0001) { // Only apply significant friction forces
+          const frictionScale = -frictionMagnitude / tangentialSpeed;
+          
+          frictionForce.x = frictionTangential.x * frictionScale;
+          frictionForce.y = frictionTangential.y * frictionScale;
+          frictionForce.z = frictionTangential.z * frictionScale;
+          
+          // Apply friction forces to both particles (opposite directions)
+          if (!particle1.pinned) {
+            particle1.previous.x -= frictionForce.x;
+            particle1.previous.y -= frictionForce.y;
+            particle1.previous.z -= frictionForce.z;
+          }
+          if (!particle2.pinned) {
+            particle2.previous.x += frictionForce.x;
+            particle2.previous.y += frictionForce.y;
+            particle2.previous.z += frictionForce.z;
+          }
         }
       }
     }
