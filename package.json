@@ -11,7 +11,7 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@types/three": "^0.176.0",
+    "@types/three": "^0.177.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2",
     "vite": "^6.3.5"
@@ -19,6 +19,6 @@
   "dependencies": {
     "lil-gui": "^0.20.0",
     "stats.js": "^0.17.0",
-    "three": "^0.176.0"
+    "three": "^0.177.0"
   }
 }
