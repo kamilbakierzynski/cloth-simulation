@@ -1,4 +1,3 @@
-// Wind simulation system
 import { Vector3 } from 'three';
 import { clothParams } from './config';
 import type { WindPhase, Particle } from './types';
@@ -20,11 +19,9 @@ export class WindSimulation {
     this.windTime += deltaTime;
     this.windPhaseTimer += deltaTime;
 
-    // Wind phase management for realistic wind patterns
     switch (this.windPhase) {
       case 'calm':
-        // Frame-rate independent decay (0.01 per frame at 60fps = 0.6 per second)
-        const decayRate = 0.6; // per second
+        const decayRate = 0.6;
         this.currentWindMultiplier = Math.max(
           0,
           this.currentWindMultiplier - decayRate * deltaTime
@@ -78,47 +75,39 @@ export class WindSimulation {
         break;
     }
 
-    // Apply variability if enabled
     if (clothParams.windVariability > 0) {
       const variabilityNoise = clothParams.windVariability * 0.1 * (Math.random() - 0.5);
       this.currentWindMultiplier += variabilityNoise;
     }
 
-    // Clamp wind multiplier to reasonable bounds
     this.currentWindMultiplier = Math.max(0, Math.min(this.currentWindMultiplier, 1.5));
   }
 
   applyForce(particle: Particle, deltaTime: number = 0.016): void {
     if (particle.pinned) return;
 
-    // Base wind direction (normalized)
     const windDirection = new Vector3(
       clothParams.windDirectionX,
-      0, // Wind primarily horizontal
+      0,
       clothParams.windDirectionZ
     ).normalize();
 
-    // Calculate wind force with spatial variation
     const spatialVariation =
       1.0 +
       0.3 *
         Math.sin(particle.position.x * 3 + this.windTime) *
         Math.cos(particle.position.z * 2 + this.windTime * 0.7);
 
-    // Calculate frame-rate independent wind force
-    // Base wind strength scaled by delta time for frame-rate independence
     const baseWindStrength =
       clothParams.windStrength * this.currentWindMultiplier * spatialVariation;
-    const frameIndependentForce = baseWindStrength * deltaTime * 0.1; // 0.1 is the scaling factor
+    const frameIndependentForce = baseWindStrength * deltaTime * 0.1;
 
     const windForce = windDirection.clone().multiplyScalar(frameIndependentForce);
 
-    // Add upward component during gusts - also frame-rate independent
     if (this.currentWindMultiplier > 0.6) {
       windForce.y += clothParams.windStrength * this.currentWindMultiplier * deltaTime * 0.05;
     }
 
-    // Apply the wind force (no additional delta time scaling needed)
     particle.addForce(windForce, deltaTime);
   }
 }
