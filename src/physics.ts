@@ -129,8 +129,10 @@ export function satisfyConstraints(constraints: Constraint[]): void {
           stiffness *= physicsConfig.bendingStiffness;
           break;
         case 'structural':
+          stiffness *= physicsConfig.structuralStiffness;
+          break;
         default:
-          // Use full stiffness for structural constraints
+          // Use full stiffness for unknown constraint types
           break;
       }
     }

@@ -47,18 +47,6 @@ export class GUIManager {
       .onFinishChange(() => this.clothSimulation.recreate());
       
     clothFolder
-      .add(clothParams, 'breakingTension', 0.1, 1.0, 0.01)
-      .name('Breaking Tension');
-      
-    clothFolder
-      .add(clothParams, 'reinforcementStrength', 1.0, 10.0, 0.1)
-      .name('Seam Strength');
-      
-    clothFolder
-      .add(clothParams, 'enableTensionBreaking')
-      .name('Enable Tension Breaking');
-      
-    clothFolder
       .add(clothParams, 'ballImpactStrength', 0.1, 2.0, 0.1)
       .name('Ball Impact Strength');
       
@@ -192,6 +180,45 @@ export class GUIManager {
       .name('Constraint Iterations');
       
     physicsFolder
+      .add(physicsConfig, 'constraintCorrectionFactor', 0.1, 1.0, 0.05)
+      .name('Constraint Correction');
+      
+    // Tension/Stiffness Controls
+    const tensionFolder = physicsFolder.addFolder('Particle Tension');
+    
+    tensionFolder
+      .add(physicsConfig, 'structuralStiffness', 0.1, 2.0, 0.05)
+      .name('Structural Stiffness')
+      .onChange(() => this.onTensionChange());
+    
+    tensionFolder
+      .add(physicsConfig, 'shearStiffness', 0.1, 2.0, 0.05)
+      .name('Shear Stiffness')
+      .onChange(() => this.onTensionChange());
+      
+    tensionFolder
+      .add(physicsConfig, 'bendingStiffness', 0.1, 2.0, 0.05)
+      .name('Bending Stiffness')
+      .onChange(() => this.onTensionChange());
+      
+    // Tension Breaking Controls
+    const breakingFolder = tensionFolder.addFolder('Breaking Behavior');
+    
+    breakingFolder
+      .add(clothParams, 'enableTensionBreaking')
+      .name('Enable Tension Breaking');
+      
+    breakingFolder
+      .add(clothParams, 'breakingTension', 0.1, 10.0, 0.1)
+      .name('Breaking Tension Threshold');
+      
+    breakingFolder
+      .add(clothParams, 'reinforcementStrength', 1.0, 15.0, 0.5)
+      .name('Seam Reinforcement');
+      
+    tensionFolder.open();
+      
+    physicsFolder
       .add(physicsConfig, 'enableSelfCollision')
       .name('Enable Self Collision (may be slow)');
   }
@@ -310,6 +337,12 @@ export class GUIManager {
         this.cameraControls.enabled = true;
       }
     }
+  }
+
+  private onTensionChange(): void {
+    // This method is called when tension/stiffness parameters change
+    // The physics engine will automatically use the updated values in the next frame
+    // No need to recreate the cloth, just let the existing constraints use new stiffness values
   }
 
   getGUI(): GUI {
