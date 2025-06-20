@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  // @ts-ignore
   MeshPhongMaterial,
   Mesh,
   Scene,
@@ -7,6 +8,7 @@ import {
   Color,
   Texture,
   TextureLoader,
+  // @ts-ignore
   RepeatWrapping,
 } from 'three';
 import {

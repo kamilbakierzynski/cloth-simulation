@@ -1,5 +1,6 @@
 import GUI from 'lil-gui';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// @ts-ignore
 import { TextureLoader, RepeatWrapping } from 'three';
 import { clothParams, physicsConfig, textureConfig, windConfig } from './config';
 import { ClothSimulation } from './cloth';
