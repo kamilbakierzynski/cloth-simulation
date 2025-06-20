@@ -10,10 +10,9 @@ import {
   RepeatWrapping
 } from 'three';
 import { Particle, satisfyConstraints, enforceGroundCollisions, enforceSelfCollisions } from './physics';
-import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
 import { clothParams, physicsConfig, textureConfig } from './config';
-import type { Constraint, Ball } from './types';
+import type { Constraint } from './types';
 
 export class ClothSimulation {
   private particles: Particle[][] = [];
@@ -23,7 +22,6 @@ export class ClothSimulation {
   private clothMaterial: MeshPhongMaterial;
   private clothMesh: Mesh;
   private scene: Scene;
-  private ballSystem: BallSystem;
   private groundPlane: GroundPlane;
   private positions!: Float32Array;
   private indices!: number[];
@@ -35,11 +33,7 @@ export class ClothSimulation {
 
   constructor(scene: Scene) {
     this.scene = scene;
-    this.ballSystem = new BallSystem(scene);
     this.groundPlane = new GroundPlane(scene);
-    
-    // Store reference to this simulation in scene for access from ball system
-    scene.userData.clothSimulation = this;
     
     this.clothGeometry = new BufferGeometry();
     this.clothMaterial = new MeshPhongMaterial({ 
@@ -248,9 +242,6 @@ export class ClothSimulation {
     // Enforce ground collisions after all constraint solving to prevent glitching
     enforceGroundCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
     
-    // Update balls
-    this.ballSystem.update(this.particles, clothParams.segmentsX, clothParams.segmentsY, this.constraints, deltaTime);
-    
     // Update visual representation
     this.updateGeometry();
   }
@@ -350,14 +341,6 @@ export class ClothSimulation {
         constraint.active = false;
       }
     }
-  }
-
-  createBallAtPosition(position: any, velocity?: any): Ball {
-    return this.ballSystem.createBall(position, velocity);
-  }
-
-  clearBalls(): void {
-    this.ballSystem.clearAll();
   }
 
   updateTexture(): void {

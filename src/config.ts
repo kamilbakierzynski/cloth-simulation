@@ -18,20 +18,10 @@ export const clothParams = {
   breakingTension: 2.6, // Increased to prevent breaking during collisions
   reinforcementStrength: 12, // Increased reinforcement for seams
   enableTensionBreaking: true,
-  ballImpactStrength: 0.8,
-  ballBreakThreshold: 8.0,
-  holeCreationRadius: 0.15,
   enableGroundCollision: true,
   groundHeight: 0.4,
   groundBounce: 0.01,
   groundFriction: 0.05,
-};
-
-export const ballConfig = {
-  maxBalls: 10,
-  defaultRadius: 0.08,
-  frameCooldown: 5,
-  ballSpeed: 25,
 };
 
 export const physicsConfig = {
