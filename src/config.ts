@@ -24,7 +24,7 @@ export const clothParams = {
   enableGroundCollision: true,
   groundHeight: 0.4,
   groundBounce: 0.01,
-  groundFriction: 0.9,
+  groundFriction: 0.05,
 };
 
 export const ballConfig = {
