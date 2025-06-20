@@ -9,7 +9,7 @@ import {
   TextureLoader,
   RepeatWrapping
 } from 'three';
-import { Particle, satisfyConstraints, enforceGroundCollisions } from './physics';
+import { Particle, satisfyConstraints, enforceGroundCollisions, enforceSelfCollisions } from './physics';
 import { WindSimulation } from './wind';
 import { BallSystem } from './ballSystem';
 import { GroundPlane } from './ground';
@@ -241,6 +241,12 @@ export class ClothSimulation {
     // Satisfy constraints with optimized iterations
     for (let i = 0; i < physicsConfig.constraintIterations; i++) {
       satisfyConstraints(this.constraints);
+      
+      // Only apply self-collision every few iterations for better performance
+      // Self-collision is expensive but doesn't need to run as frequently
+      if (i % 2 === 0) {
+        enforceSelfCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
+      }
     }
 
     // Enforce ground collisions after all constraint solving to prevent glitching
