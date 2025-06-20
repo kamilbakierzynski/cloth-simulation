@@ -55,9 +55,9 @@ export const physicsConfig = {
 export const windConfig = {
   enabled: true, // Enable/disable wind simulation
   strength: 0.6, // Overall wind strength multiplier
-  directionX: 0.0, // Wind direction X component (-1 to 1)
+  directionX: 0.2, // Wind direction X component (-1 to 1)
   directionY: 0.0, // Wind direction Y component (-1 to 1)
-  directionZ: 0.6, // Wind direction Z component (-1 to 1)
-  turbulence: 0.7, // Amount of turbulence/randomness in wind
-  frequency: 1.0, // Frequency of wind variations
+  directionZ: 0.5, // Wind direction Z component (-1 to 1)
+  turbulence: 0.8, // Amount of turbulence/randomness in wind
+  frequency: 1.5, // Frequency of wind variations
 };
