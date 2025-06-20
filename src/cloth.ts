@@ -29,11 +29,17 @@ export class ClothSimulation {
   private indices!: number[];
   private colors!: Float32Array;
   private texture!: Texture;
+  private topologyChanged: boolean = false;
+  private normalUpdateCounter: number = 0;
+  private lastIndexCount: number = 0;
 
   constructor(scene: Scene) {
     this.scene = scene;
     this.ballSystem = new BallSystem(scene);
     this.groundPlane = new GroundPlane(scene);
+    
+    // Store reference to this simulation in scene for access from ball system
+    scene.userData.clothSimulation = this;
     
     this.clothGeometry = new BufferGeometry();
     this.clothMaterial = new MeshPhongMaterial({ 
@@ -228,13 +234,13 @@ export class ClothSimulation {
       }
     }
     
-    // Satisfy constraints with optimized iterations
-    for (let i = 0; i < physicsConfig.constraintIterations; i++) {
+    // Satisfy constraints with adaptive iterations
+    const maxIterations = physicsConfig.constraintIterations;
+    for (let i = 0; i < maxIterations; i++) {
       satisfyConstraints(this.constraints);
       
-      // Only apply self-collision every few iterations for better performance
-      // Self-collision is expensive but doesn't need to run as frequently
-      if (physicsConfig.enableSelfCollision && i % 2 === 0) {
+      // Only apply self-collision every 3rd iteration and when i > 2 for stability
+      if (physicsConfig.enableSelfCollision && i > 2 && i % 3 === 0) {
         enforceSelfCollisions(this.particles, clothParams.segmentsX, clothParams.segmentsY);
       }
     }
@@ -294,11 +300,25 @@ export class ClothSimulation {
       }
     }
     
-    // Update geometry with exact index count
-    this.clothGeometry.setAttribute('position', new BufferAttribute(this.positions, 3));
-    this.clothGeometry.setAttribute('color', new BufferAttribute(this.colors, 3));
-    this.clothGeometry.setIndex(this.indices.slice(0, indexCount));
-    this.clothGeometry.computeVertexNormals();
+    // Update geometry with exact index count - optimized
+    const positionAttribute = this.clothGeometry.getAttribute('position') as BufferAttribute;
+    if (positionAttribute) {
+      positionAttribute.needsUpdate = true;
+    } else {
+      this.clothGeometry.setAttribute('position', new BufferAttribute(this.positions, 3));
+    }
+    
+    // Set initial indices or update when topology changes
+    if (this.lastIndexCount === 0 || this.topologyChanged || this.lastIndexCount !== indexCount) {
+      this.clothGeometry.setIndex(this.indices.slice(0, indexCount));
+      this.lastIndexCount = indexCount;
+      this.topologyChanged = false;
+    }
+    
+    // Compute normals less frequently for better performance
+    if (this.normalUpdateCounter++ % 3 === 0) {
+      this.clothGeometry.computeVertexNormals();
+    }
   }
 
   cutAtPosition(screenX: number, screenY: number, camera: any): void {
@@ -362,7 +382,21 @@ export class ClothSimulation {
   }
 
   recreate(): void {
+    // Remove old mesh from scene
     this.scene.remove(this.clothMesh);
+    
+    // Dispose of old geometry to free memory
+    this.clothGeometry.dispose();
+    
+    // Reset optimization counters
+    this.topologyChanged = false;
+    this.normalUpdateCounter = 0;
+    this.lastIndexCount = 0;
+    
+    // Create new geometry
+    this.clothGeometry = new BufferGeometry();
+    this.clothMesh.geometry = this.clothGeometry;
+    
     this.createCloth();
   }
 
