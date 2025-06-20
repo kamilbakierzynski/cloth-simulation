@@ -5,9 +5,94 @@
     <link rel="icon" type="image/svg+xml" href="/threejs-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cloth Simulation</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        font-family: Arial, sans-serif;
+      }
+      
+      .switch-buttons {
+        position: fixed;
+        bottom: 20px;
+        left: 20px;
+        z-index: 1000;
+        display: flex;
+        gap: 10px;
+      }
+      
+      .switch-btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 25px;
+        background: rgba(255, 255, 255, 0.9);
+        color: #333;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        transition: all 0.3s ease;
+        backdrop-filter: blur(10px);
+      }
+      
+      .switch-btn:hover {
+        background: rgba(255, 255, 255, 1);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      }
+      
+      .switch-btn.active {
+        background: rgba(0, 123, 255, 0.9);
+        color: white;
+      }
+      
+      .switch-btn.active:hover {
+        background: rgba(0, 123, 255, 1);
+      }
+    </style>
   </head>
   <body>
+    <div class="switch-buttons">
+      <button id="simple-btn" class="switch-btn">Simple</button>
+      <button id="complex-btn" class="switch-btn">Complex</button>
+    </div>
     <canvas id="scene"></canvas>
-    <script type="module" src="/src/complex/scene.ts"></script>
+    <script>
+      // Get URL parameters
+      const urlParams = new URLSearchParams(window.location.search);
+      const mode = urlParams.get('mode') || 'simple'; // Default to simple if no param
+      
+      // Load the appropriate script based on URL parameter
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = mode === 'complex' ? '/src/complex/scene.ts' : '/src/simple/scene.ts';
+      document.body.appendChild(script);
+      
+      // Update button states based on current mode
+      const simpleBtn = document.getElementById('simple-btn');
+      const complexBtn = document.getElementById('complex-btn');
+      
+      if (mode === 'complex') {
+        complexBtn.classList.add('active');
+        simpleBtn.classList.remove('active');
+      } else {
+        simpleBtn.classList.add('active');
+        complexBtn.classList.remove('active');
+      }
+      
+      // Button click handlers
+      simpleBtn.addEventListener('click', () => {
+        if (!simpleBtn.classList.contains('active')) {
+          window.location.href = window.location.pathname + '?mode=simple';
+        }
+      });
+      
+      complexBtn.addEventListener('click', () => {
+        if (!complexBtn.classList.contains('active')) {
+          window.location.href = window.location.pathname + '?mode=complex';
+        }
+      });
+    </script>
   </body>
 </html>
